@@ -3,8 +3,8 @@
 //  Trimly360Kit
 //
 //  The file extensions of the raw recordings the library reads. The extension
-//  chooses which camera's rules a file is read by; nothing is guessed from the
-//  content, so a wrong extension gives no layout rather than a wrong one.
+//  chooses which camera's rules a file is read by, and nothing is guessed from
+//  the content: a file with the wrong extension is read by the wrong rules.
 //
 
 import Foundation
