@@ -5,7 +5,13 @@
 ```text
 Package.swift
 Sources/Trimly360Kit/     the library, one target and one dynamic product
+  Probe/                  from tracks and bytes to a layout: requests, rules, outcomes
+  Formats/                what each camera and each MP4 box says
+  Model/                  layouts, lens calibration, gravity over time
+  Geometry/               frames, lens models, levelling, where a direction is in the source
+  Motion/                 the camera's attitude: readers, fusion, evaluation
   IO/                     byte sources
+  Apple/                  the only folder that uses AVFoundation
   Resources/              the privacy manifest
 Tests/Trimly360KitTests/  tests that may use @testable
 Tests/PublicAPITests/     what a caller can do with a plain import

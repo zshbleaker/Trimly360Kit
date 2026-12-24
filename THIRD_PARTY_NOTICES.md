@@ -12,11 +12,12 @@ and `test/`, function by function or rule by rule:
 - `Probe/`: the decision of what a file is (`SphericalProbe.swift`, after `raw_360_detection.dart`).
 - `Formats/`: the Insta360 trailer and calibration strings (`Insta360Trailer.swift`, `Insta360Calibration.swift`),
   the protobuf reader (`ProtobufWireReader.swift`), the DJI camd box (`DJICamdBox.swift`), the spherical metadata
-  reader (`SphericalVideoMetadata.swift`, after `spherical_probe.dart`) and the GoPro EAC geometry
-  (`GoProEACGeometry.swift`).
+  reader (`SphericalMetadata/SphericalVideoMetadataReader.swift`, after `spherical_probe.dart`) and the GoPro EAC
+  geometry (`GoProEACGeometry.swift`).
 - `Model/LensCalibration.swift` (`dual_fisheye_calibration.dart`).
-- `Geometry/`: the frames and conventions (`SphericalMath.swift`), the lens models and poses (`LensProjection.swift`),
-  levelling (`Leveling.swift`), blending (`LensBlend.swift`) and the source texture samplers (`raw_sampler.dart`).
+- `Geometry/`: the frames and conventions (`SphericalMath.swift`, `Mat3.swift`), the lens models and poses (`LensProjection.swift`),
+  levelling (`Leveling.swift`), blending (`LensBlend.swift`) and the source texture samplers
+  (`RawSamplers.swift`, after `raw_sampler.dart`).
 - `Tests/`: the synthetic file builders (MP4, Insta360, DJI and GoPro, from `test/fixtures/`) and the tests and
   expected values that come with the ported code, including the calibration values of an Insta360 X3 and a DJI
   Osmo 360 that raw360-formats publishes.

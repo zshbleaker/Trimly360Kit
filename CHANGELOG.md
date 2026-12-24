@@ -11,3 +11,16 @@ All notable changes to this package are described here. It follows
   default for reading several ranges at once.
 - `LocalSphericalByteSource` for a local file and `SphericalDataSource` for a
   file held in memory.
+- `SphericalProbeRequest`: whether a file is a 360° video, and how it holds its
+  picture (`SphericalLayout`) or why it cannot be used. For raw recordings of
+  Insta360 (`.insv`), DJI Osmo 360 (`.osv`) and GoPro MAX (`.360`) cameras and
+  for stitched equirectangular videos. `SphericalAssetProbe` makes the request
+  from an `AVAsset`.
+- `SphericalGeometry` and `SphericalSampler`: the rotations and regions of a
+  layout, and where a direction of the sphere is in the video tracks.
+- `SphericalMotionReader`: the camera's attitude and gravity over the recording,
+  and the rotation that stabilizes or levels a frame.
+- `SphericalVideoMetadataReader` and `SphericalVideoMetadataWriter` for the
+  Spherical Video V1 and V2 boxes.
+- `CameraBody` and the log profiles of DJI, GoPro and Insta360 recordings, and
+  `DJIRecordingEdges` for recordings that a camera split into several files.
