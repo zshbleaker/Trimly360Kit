@@ -87,6 +87,28 @@ struct SphericalRenderSpecTests {
         #expect(SphericalRenderSpec.exportedAudioTrackIDs([]).isEmpty)
     }
 
+    @Test("playback leaves out an enabled SA3D alternate beside an enabled ordinary recording")
+    func playedAudio() {
+        func played(_ tracks: [SphericalAudioTrack]) -> [CMPersistentTrackID] {
+            SphericalComposition.keptAudioTrackIDs(tracks, for: .played)
+        }
+        // GoPro MAX: AAC stereo id 2 and the four-channel in32 id 7, both enabled.
+        #expect(played([SphericalAudioTrack(trackID: 2, isAmbisonic: false), SphericalAudioTrack(trackID: 7, isAmbisonic: true)]) == [2])
+        // A disabled ordinary track is kept, disabled; the SA3D one goes all the same.
+        #expect(played([
+            SphericalAudioTrack(trackID: 2, isAmbisonic: false), SphericalAudioTrack(trackID: 3, isAmbisonic: false, isEnabled: false),
+            SphericalAudioTrack(trackID: 7, isAmbisonic: true),
+        ]) == [2, 3])
+        // Nothing ordinary is heard: the alternate is what plays, so it stays.
+        #expect(played([SphericalAudioTrack(trackID: 7, isAmbisonic: true)]) == [7])
+        #expect(played([
+            SphericalAudioTrack(trackID: 2, isAmbisonic: false, isEnabled: false), SphericalAudioTrack(trackID: 7, isAmbisonic: true),
+        ]) == [2, 7])
+        let plain = [SphericalAudioTrack(trackID: 3, isAmbisonic: false), SphericalAudioTrack(trackID: 4, isAmbisonic: false, isEnabled: false)]
+        #expect(played(plain) == [3, 4])
+        #expect(SphericalComposition.keptAudioTrackIDs(plain, for: .none).isEmpty)
+    }
+
     @Test("a whole-sphere export writes projection metadata; its screenshots are the default 16:9 reframe")
     func sphereScreenshotsReframe() {
         let sphere = SphericalRenderSpec(layout: Self.layout, defaultView: SphericalView(yawDegrees: 30), exportMode: .equirectangular(size: EquirectangularSize(width: 7680)))

@@ -3,7 +3,7 @@
 //  Trimly360KitTests
 //
 //  Properties of the equirectangular stitch that hold whatever the source shows,
-//  checked on the CPU reference. A test that only compares one stitcher with
+//  checked on the CPU reference and on the GPU kernel. A test that only compares one stitcher with
 //  another passes when both make the same mistake, such as a clamp where the
 //  picture should wrap at yaw ±180°. These tests ask the geometry instead:
 //
@@ -145,5 +145,71 @@ struct SphericalGeometricInvariantTests {
             let worst = zip(direct, reference).map { abs(Int($0) - Int($1)) }.max() ?? 0
             #expect(worst <= 2, "view \(view) turned \(columns) columns: worst pixel off by \(worst)")
         }
+    }
+
+    // MARK: - The GPU kernel
+
+    private static func makeContext() -> CIContext {
+        CIContext(options: [.workingColorSpace: NSNull(), .outputColorSpace: NSNull(), .cacheIntermediates: false])
+    }
+
+    private func gpu(_ texture: RGBATexture, view: SphericalView, width: Int, height: Int) throws -> [UInt8] {
+        let image = CIImage(
+            bitmapData: Data(texture.rgba), bytesPerRow: texture.width * 4,
+            size: CGSize(width: texture.width, height: texture.height), format: .RGBA8, colorSpace: nil
+        )
+        let stitched = try SphericalKernel.stitch(
+            [image], parameters: SphericalKernelParameters(layout: .equirectangular(.full)),
+            projection: .viewport(view), width: width, height: height
+        )
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        Self.makeContext().render(
+            stitched, toBitmap: &bytes, rowBytes: width * 4,
+            bounds: CGRect(x: 0, y: 0, width: width, height: height), format: .RGBA8, colorSpace: nil
+        )
+        return bytes
+    }
+
+    private func worstChannelDifference(_ a: [UInt8], _ b: [UInt8]) -> Int {
+        var worst = 0
+        for at in stride(from: 0, to: a.count, by: 4) {
+            for c in 0..<3 { worst = max(worst, abs(Int(a[at + c]) - Int(b[at + c]))) }
+        }
+        return worst
+    }
+
+    @Test("the kernel shows the same picture turned k columns as the source shifted k columns, seam included", .stitchesOnGPU)
+    func kernelIsRotationCovariant() throws {
+        let width = 72, height = 36
+        let texture = RGBATexture(rgba: PatternFrames.equirect(width: width, height: height), width: width, height: height)
+        for (view, columns) in zip(Self.covarianceViews, [32, 43]) {
+            let direct = try gpu(texture, view: Self.turned(view, columns: columns, width: width), width: 64, height: 36)
+            let reference = try gpu(Self.rotated(texture, columns: columns), view: view, width: 64, height: 36)
+            let worst = worstChannelDifference(direct, reference)
+            #expect(worst <= 3, "view \(view) turned \(columns) columns: worst channel off by \(worst)")
+        }
+    }
+
+    @Test("a close view of the seam is the same on the kernel as on the reference, and not a clamp", .stitchesOnGPU)
+    func kernelAgreesWithReferenceAtTheSeam() throws {
+        let width = 64
+        let texture = Self.sineColumns(width: width, height: 8)
+        // Straight back, as far in as the zoom goes
+        let view = SphericalView(yawDegrees: 180, pitchDegrees: 0, fovDegrees: 30)
+        let cpu = ReferenceStitcher.stitch(
+            [texture], layout: Self.full, width: 96, height: 54, directions: .viewport(view)
+        )
+        let kernel = try gpu(texture, view: view, width: 96, height: 54)
+        #expect(worstChannelDifference(kernel, cpu) <= 3)
+        // The middle row climbs from left to right through the seam: a clamp
+        // would flatten it for half a source pixel (about 6 output pixels).
+        let row = 27
+        let reds = (0..<96).map { Int(kernel[(row * 96 + $0) * 4]) }
+        var plateau = 1, longest = 1
+        for i in 1..<reds.count {
+            plateau = reds[i] == reds[i - 1] ? plateau + 1 : 1
+            longest = max(longest, plateau)
+        }
+        #expect(longest <= 3, "the kernel holds one value for \(longest) pixels in a row")
     }
 }

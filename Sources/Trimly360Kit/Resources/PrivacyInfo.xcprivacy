@@ -24,6 +24,18 @@
 				<string>C617.1</string>
 			</array>
 		</dict>
+		<!--
+			The preview measures the time between its own refreshes, and how long a draw takes, with
+			the system uptime.
+		-->
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategorySystemBootTime</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>35F9.1</string>
+			</array>
+		</dict>
 	</array>
 </dict>
 </plist>
