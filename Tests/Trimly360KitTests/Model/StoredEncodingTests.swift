@@ -67,4 +67,55 @@ struct StoredEncodingTests {
         #expect(request.declaredLayout == .equirectangular(.full))
         #expect(try json(request) == declared)
     }
+
+    /// `value` encodes to `stored`, which decodes to it.
+    private func expect<Value: Codable & Equatable>(_ value: Value, storedAs stored: String) throws {
+        #expect(try json(value) == stored)
+        #expect(try JSONDecoder().decode(Value.self, from: Data(stored.utf8)) == value)
+    }
+
+    @Test("a constant path is stored as its view, a moving one by its keys")
+    func viewPaths() throws {
+        let view = SphericalView(yawDegrees: 12.3456, pitchDegrees: -7.5, fovDegrees: 63.25)
+        let stored = #"{"fovDegrees":63.25,"pitchDegrees":-7.5,"yawDegrees":12.3456}"#
+        try expect(view, storedAs: stored)
+        try expect(SphericalViewPath(view), storedAs: stored)
+        let moving = try #require(SphericalViewPath(keys: [
+            .init(time: 1.5, view: view, easesToNext: true),
+            .init(time: 4.004, view: .back, easesToNext: false),
+            .init(time: 6, view: .front, easesToNext: true),
+        ]))
+        try expect(moving, storedAs: #"{"keys":[{"fov":63.25,"pitch":-7.5,"t":1.5,"yaw":12.35},"#
+            + #"{"fov":90,"hold":true,"pitch":0,"t":4.004,"yaw":180},{"fov":90,"hold":true,"pitch":0,"t":6,"yaw":0}]}"#)
+    }
+
+    @Test("stabilization is stored by what differs from the default")
+    func stabilization() throws {
+        try expect(SphericalStabilization.default, storedAs: "{}")
+        try expect(SphericalStabilization(stabilize: true), storedAs: #"{"stabilize":true}"#)
+        try expect(SphericalStabilization(stabilize: true, horizonLock: false), storedAs: #"{"horizonLock":false,"stabilize":true}"#)
+        try expect(SphericalStabilization(horizonLock: true), storedAs: #"{"horizonLock":true}"#)
+    }
+
+    @Test("each export mode is stored by its name")
+    func exportModes() throws {
+        try expect(SphericalExportMode.default, storedAs: #"{"reframed":{"aspect":"landscape16x9"}}"#)
+        for (aspect, name) in [(ReframedAspect.landscape16x9, "landscape16x9"), (.portrait9x16, "portrait9x16"), (.square, "square")] {
+            for (resolution, edge) in [(ReframedResolution.hd1080, "hd1080"), (.qhd1440, "qhd1440"), (.uhd2160, "uhd2160")] {
+                try expect(
+                    SphericalExportMode.reframed(aspect: aspect, resolution: resolution),
+                    storedAs: #"{"reframed":{"aspect":"\#(name)","resolution":"\#(edge)"}}"#
+                )
+            }
+        }
+        try expect(SphericalExportMode.equirectangular(size: .init(width: 7680)), storedAs: #"{"equirectangular":{"size":{"width":7680}}}"#)
+    }
+
+    @Test("the key of a stored still is this one")
+    func stillKeys() {
+        #expect(SphericalFrameSpec(layout: .equirectangular(.full)).cacheKey
+            == "still-front-v2:563a74a093a2a932faeecb6ccb427f92c7d31ca91069c2e9525c887fc98c94d1")
+        #expect(SphericalFrameSpec(layout: Self.levelledGoPro).cacheKey
+            == "still-front-v2:8530594f359052e1ff33e6112b36397ee3f4e511a84d242acbf34000b7b5d3eb")
+    }
 }
