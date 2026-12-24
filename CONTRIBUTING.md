@@ -11,10 +11,13 @@ Sources/Trimly360Kit/     the library, one target and one dynamic product
   Geometry/               frames, lens models, levelling, where a direction is in the source
   Motion/                 the camera's attitude: readers, fusion, evaluation, stabilization
   Path/                   the view over time: keys, recording a drag, storing it
-  Rendering/              what a stitch is computed from
+  Rendering/              the stitch: kernels, compositor, composition, colour
+  Preview/                a preview that draws its frames itself, so that a drag is not late
+  Stills/                 thumbnails, analysis frames, several views at once
+  Interaction/            look gestures, and a picture that surrounds the viewer
   IO/                     byte sources
-  Apple/                  the only folder that uses AVFoundation
-  Resources/              the privacy manifest
+  Apple/                  files and assets: opening one, making a request from an `AVAsset`
+  Resources/              the privacy manifest, the only resource
 Tests/Trimly360KitTests/  tests that may use @testable
 Tests/PublicAPITests/     what a caller can do with a plain import
 Tools/                    test script
@@ -28,6 +31,10 @@ Tools/test.sh --asan        # under AddressSanitizer
 Tools/test.sh --tsan        # under ThreadSanitizer
 Tools/test.sh --platforms   # compile for iOS, tvOS and visionOS devices
 ```
+
+Tests that stitch need a GPU that compiles the kernels. On a machine without one,
+such as some hosted runners, they are skipped and say so, and the rest still runs;
+`TRIMLY360KIT_TESTS_WITHOUT_GPU=1` shows what that leaves.
 
 A fix starts with a test that fails for the reason of the fault. Tests use Swift
 Testing.
@@ -52,6 +59,12 @@ shows the same.
 - Make something `public` only when a caller outside of the package needs it,
   give it a documentation comment that says what the caller must know, and use it
   in a test in `PublicAPITests`.
+- What a file is, its geometry and its telemetry are found out without AVFoundation's
+  decoders, Core Image or a GPU. Only `Rendering/`, `Preview/`, `Stills/` and
+  `Interaction/` render.
+- A formula in `SphericalKernel.swift` has a twin in Swift under `Geometry/` or
+  `Formats/`. Change both; the tests compare them. Each kernel is compiled from its
+  own source string.
 - A value read from a file is checked before it is used in arithmetic, an index
   or a conversion. A damaged file never traps.
 
@@ -61,4 +74,7 @@ shows the same.
   the code cannot show.
 - Swift 6 language mode, no default actor isolation, no third-party dependencies.
 - At most 10 Swift files in a directory, and under 1000 lines in a file.
-- No `print`, and no logging of paths.
+- No `print`. Messages go to `SphericalLog`, without names of files, paths or serial
+  numbers.
+- Errors describe themselves in English for logs. They are no `LocalizedError`: the
+  words an app shows are the app's.

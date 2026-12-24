@@ -1,11 +1,12 @@
 # Trimly360Kit
 
-A Swift library for the facts and the maths of 360° video files: what a file
-holds, how its lenses and pictures are laid out, and the camera's attitude. It
-is meant for apps that index, play or render such files with code of their own.
+A Swift library for 360° video files: what a file holds, how its lenses and
+pictures are laid out, the camera's attitude, and the stitched picture itself,
+for playing, exporting and thumbnails. An app that indexes, plays or renders such
+files with code of its own can use the facts and the maths alone.
 
 **Status: in development.** Nothing is released. Probing, the file formats, the
-geometry, the telemetry and the one-call entry for a local file are here; an
+geometry, the telemetry, stitching, previews and look gestures are here; an
 example and a guide are not yet. Names and behaviour may change.
 
 ## Platforms

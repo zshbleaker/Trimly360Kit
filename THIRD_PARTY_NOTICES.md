@@ -18,6 +18,8 @@ and `test/`, function by function or rule by rule:
 - `Geometry/`: the frames and conventions (`SphericalMath.swift`, `Mat3.swift`), the lens models and poses
   (`LensProjection.swift`), levelling (`Leveling.swift`), blending (`LensBlend.swift`) and the source texture samplers
   (`RawSamplers.swift`, after `raw_sampler.dart`).
+- `Rendering/SphericalKernel.swift`: the Metal kernels are the lens models, the blending and the samplers above, written
+  once more for the GPU.
 - `Tests/`: the synthetic file builders (MP4, Insta360, DJI and GoPro, from `test/fixtures/`), the test pattern with
   its inverse lens models (`Support/Stitching/PatternFrames.swift`, after `dual_fisheye_frames.dart` and
   `raw_frames.dart`), the CPU stitcher (`Support/Stitching/ReferenceStitcher.swift`, after `stitchRawRgba` in
@@ -54,7 +56,7 @@ raw360-formats itself follows the work of the three projects below, whose notice
 
 `Formats/GoProEACGeometry.swift`: the face table of the GoPro EAC tracks and the formulas that sample them are ported
 from `proto/eac.py` of https://github.com/Sean-McConnachie/max2-reframe-resolve, through raw360-formats (Python there,
-Swift here, with pixel centres at half pixels). The expected sample positions in its tests come from the same source.
+Swift here, with pixel centres at half pixels), and written once more in Metal in `Rendering/SphericalKernel.swift`. The expected sample positions in its tests come from the same source.
 
 ```
 MIT License

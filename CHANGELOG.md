@@ -33,3 +33,17 @@ All notable changes to this package are described here. It follows
   horizon lock as settings, joined with a file's telemetry.
 - `SphericalExportMode` and `SphericalRenderSpec`: what an export of a 360° video
   is written as, its sizes, and what it renders.
+- `SphericalComposition`: stitches a 360° video on the GPU as an
+  `AVVideoComposition`, for playing, exporting and reading frames.
+  `SphericalRenderConfiguration` lets a caller decide the colour of the output and
+  add a step of its own to every frame.
+- `SphericalStillComposition`: thumbnails and stills, and `SphericalViewAtlas` for
+  several views from one decode. `SphericalDecodeGate` limits how many run at once.
+- `SphericalPreviewPresenter`, `SphericalPreviewFrames` and
+  `SphericalPreviewOutput`: a preview that draws its frames when they are shown, so
+  that a drag follows the finger.
+- `sphericalLookGestures` for SwiftUI and `SphericalLookSession`: drag, pinch and
+  scroll wheel turn and zoom the picture.
+- `SphericalImmersivePicture` and the types beside it: a whole sphere around the
+  viewer, for RealityKit.
+- `SphericalLog`: messages for diagnostics, silent until a sink is set.
