@@ -54,6 +54,21 @@ struct SphericalViewTests {
         #expect(Approx.equal(both.determinant, 1, tolerance: 1e-12))
     }
 
+    @Test("the direction is the forward axis turned by the view: x right, y down, z forward, whatever the zoom")
+    func direction() {
+        #expect(Approx.equal(SphericalView.front.direction, Vec3(0, 0, 1), tolerance: 1e-12))
+        #expect(Approx.equal(SphericalView.right.direction, Vec3(1, 0, 0), tolerance: 1e-12))
+        #expect(Approx.equal(SphericalView.up.direction, Vec3(0, -1, 0), tolerance: 1e-12))
+        let view = SphericalView(yawDegrees: 30, pitchDegrees: 45, fovDegrees: 200)
+        #expect(view.direction == view.rotation.apply(Vec3(0, 0, 1)))
+        #expect(Approx.equal(view.direction, Vec3(2.0.squareRoot() / 4, -2.0.squareRoot() / 2, 6.0.squareRoot() / 4), tolerance: 1e-12))
+        let centre = ViewportProjection(zoomDegrees: view.fovDegrees).ray(x: 0, y: 0)
+        #expect(Approx.equal(view.rotation.apply(centre), view.direction, tolerance: 1e-12))
+        // Out of range values are read as they are drawn.
+        let past = SphericalView(yawDegrees: .nan, pitchDegrees: 135)
+        #expect(Approx.equal(past.direction, Vec3(0, -1, 0), tolerance: 1e-12))
+    }
+
     @Test("a drag moves the view against the finger, pixels to degrees by the FOV over the viewport width")
     func drag() {
         let view = SphericalView()

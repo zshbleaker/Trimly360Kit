@@ -57,9 +57,7 @@ func layout(
 func source(
     of view: SphericalView, layout: SphericalLayout, tracks: [SphericalProbe.VideoTrack]
 ) -> [SphericalSampler.Sample] {
-    let yaw = view.yawDegrees * .pi / 180, pitch = view.pitchDegrees * .pi / 180
-    let direction = (Mat3.rotationY(yaw) * Mat3.rotationX(pitch)).apply(Vec3(0, 0, 1))
-    return SphericalSampler(layout: layout, tracks: tracks)?.samples(for: direction) ?? []
+    SphericalSampler(layout: layout, tracks: tracks)?.samples(for: view.direction) ?? []
 }
 
 /// Where the camera pointed at `seconds`, and a picture that is held still.

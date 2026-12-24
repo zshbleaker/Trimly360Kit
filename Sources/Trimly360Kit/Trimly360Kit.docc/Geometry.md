@@ -61,9 +61,7 @@ it. Use it to check a renderer; it is far too slow to draw frames.
 func source(
     of view: SphericalView, layout: SphericalLayout, tracks: [SphericalProbe.VideoTrack]
 ) -> [SphericalSampler.Sample] {
-    let yaw = view.yawDegrees * .pi / 180, pitch = view.pitchDegrees * .pi / 180
-    let direction = (Mat3.rotationY(yaw) * Mat3.rotationX(pitch)).apply(Vec3(0, 0, 1))
-    return SphericalSampler(layout: layout, tracks: tracks)?.samples(for: direction) ?? []
+    SphericalSampler(layout: layout, tracks: tracks)?.samples(for: view.direction) ?? []
 }
 ```
 

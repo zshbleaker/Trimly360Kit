@@ -99,10 +99,7 @@ struct FileFacts: View {
     }
 
     private func words(_ sampler: SphericalSampler, at view: SphericalView) -> String {
-        // The view frame has x to the right, y down and z forward.
-        let yaw = view.yawDegrees * .pi / 180, pitch = view.pitchDegrees * .pi / 180
-        let direction = (Mat3.rotationY(yaw) * Mat3.rotationX(pitch)).apply(Vec3(0, 0, 1))
-        let samples = sampler.samples(for: direction)
+        let samples = sampler.samples(for: view.direction)
         guard !samples.isEmpty else { return "not covered" }
         return samples.map {
             "track \($0.trackID) (\(Int($0.x)), \(Int($0.y))) \(Int(($0.weight * 100).rounded())) %"

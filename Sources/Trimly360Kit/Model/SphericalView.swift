@@ -91,6 +91,14 @@ public nonisolated struct SphericalView: Hashable, Sendable {
         return SphericalView(yawDegrees: yaw, pitchDegrees: pitch, fovDegrees: fov)
     }
 
+    /// Where the middle of the picture looks: a unit vector of the view frame
+    /// (x right, y down, z forward), which is what
+    /// ``SphericalSampler/samples(for:)`` takes. The field of view does not change
+    /// it. Like everything that draws a view, it uses ``normalized``.
+    public var direction: Vec3 {
+        normalized.rotation.apply(Vec3(0, 0, 1))
+    }
+
     /// How this view's pixels map to rays: its zoom's projection. A frame of
     /// another aspect narrows the plane — `ViewportProjection.scalingHalfWidth`,
     /// by a scale the render passes beside the view
