@@ -16,7 +16,7 @@ import Trimly360Kit
 #if !os(tvOS)
 /// What an app writes around its player.
 @MainActor
-private final class Preview: SphericalLookPlayer {
+private final class Preview: SphericalNonRecordingLookPlayer {
     let player = AVPlayer()
     let frames = SphericalPreviewFrames()
     let liveView = LiveSphericalView()
@@ -35,10 +35,8 @@ private final class Preview: SphericalLookPlayer {
         presenter.pixelWidth = 640
     }
 
-    // A player that never records.
+    // A player that never records: no recording members.
     var sphericalLookTime: Double { player.currentItem == nil ? 0 : player.currentTime().seconds }
-    var sphericalLookRecords: Bool { false }
-    var isRecordingSphericalView: Bool { false }
     func sphericalView(at seconds: Double) -> SphericalView { liveView.view(at: seconds) }
     func sphericalEditTarget(at seconds: Double) -> SphericalViewTimeline<UUID>.Target { liveView.editTarget(at: seconds) }
     func sphericalPath(for target: SphericalViewTimeline<UUID>.Target) -> SphericalViewPath { liveView.timeline.path(for: target) }
@@ -50,9 +48,49 @@ private final class Preview: SphericalLookPlayer {
         if committing { liveView.commitDraft() } else { liveView.draft = nil }
         frames.noteViewChanged()
     }
-    func beginSphericalRecording(_ view: SphericalView, commit: @escaping (SphericalPathChanges) -> Bool) {}
-    func updateSphericalRecording(_ view: SphericalView) {}
-    func endSphericalRecording(committing: Bool) {}
+}
+
+/// A player that records and draws no preview, as the documentation of
+/// `SphericalLookPlayer` describes it.
+@MainActor
+private final class Recorder: SphericalLookPlayer {
+    let liveView = LiveSphericalView()
+    var seconds = 0.0
+    var commit: ((SphericalPathChanges) -> Bool)?
+
+    var sphericalLookTime: Double { seconds }
+    var sphericalLookRecords: Bool { true }
+    var isRecordingSphericalView: Bool { liveView.isRecording }
+    func sphericalView(at seconds: Double) -> SphericalView { liveView.view(at: seconds) }
+    func sphericalEditTarget(at seconds: Double) -> SphericalViewTimeline<UUID>.Target { liveView.editTarget(at: seconds) }
+    func sphericalPath(for target: SphericalViewTimeline<UUID>.Target) -> SphericalViewPath { liveView.timeline.path(for: target) }
+    func updateSphericalViewDraft(_ view: SphericalView, for target: SphericalViewTimeline<UUID>.Target, at seconds: Double) {}
+    func endSphericalViewDraft(committing: Bool) {}
+    func beginSphericalRecording(_ view: SphericalView, commit: @escaping (SphericalPathChanges) -> Bool) {
+        self.commit = commit
+        updateSphericalRecording(view)
+    }
+    func updateSphericalRecording(_ view: SphericalView) {
+        liveView.draft = .recording(view)
+        liveView.recordShown(view, at: seconds)
+    }
+    func endSphericalRecording(committing: Bool) {
+        guard let recording = liveView.finishRecording(committing: committing), committing else { return }
+        let changes = recording.after.changedPaths(since: recording.before)
+        if !changes.isEmpty, commit?(changes) != true { liveView.timeline = recording.before }
+    }
+}
+
+/// Says it does not record, and then answers that it does.
+@MainActor
+private final class Contradiction: SphericalNonRecordingLookPlayer {
+    var sphericalLookTime: Double { 0 }
+    var sphericalLookRecords: Bool { true }
+    func sphericalView(at seconds: Double) -> SphericalView { .front }
+    func sphericalEditTarget(at seconds: Double) -> SphericalViewTimeline<UUID>.Target { .fileDefault }
+    func sphericalPath(for target: SphericalViewTimeline<UUID>.Target) -> SphericalViewPath { .init(.front) }
+    func updateSphericalViewDraft(_ view: SphericalView, for target: SphericalViewTimeline<UUID>.Target, at seconds: Double) {}
+    func endSphericalViewDraft(committing: Bool) {}
 }
 
 struct InteractionAPITests {
@@ -115,6 +153,36 @@ struct InteractionAPITests {
         _ = Color.black.sphericalLookGestures(enabled: true, session: session, context: context, cropWidth: 0.5) { _ in }
         #expect(SphericalView.front.turned(yaw: 15, pitch: -5) == SphericalView(yawDegrees: 15, pitchDegrees: -5))
     }
+
+    @MainActor
+    @Test(arguments: [true, false])
+    func aDragWhilePlayingIsRecorded(accepted: Bool) throws {
+        let recorder = Recorder()
+        var kept: [SphericalPathChanges] = []
+        let context = SphericalLookContext(
+            player: recorder,
+            commit: { _, _, _ in Issue.record("playing never point-edits"); return false },
+            commitRecording: { kept.append($0); return accepted },
+            reset: {}
+        )
+        let session = SphericalLookSession()
+        for step in 0...4 {
+            recorder.seconds = Double(step)
+            session.pointerMoved(dx: Double(step) * 100, dy: 0, viewportWidth: 1000, in: context)
+        }
+        session.pointerEnded(committing: true, in: context)
+        let path = try #require(kept.first?[.fileDefault])
+        #expect(kept.count == 1 && !path.isConstant && !recorder.liveView.isRecording)
+        #expect(recorder.liveView.timeline.path(for: .fileDefault) == (accepted ? path : SphericalViewPath(.front)))
+    }
+
+    #if os(macOS)
+    @Test func aPlayerThatContradictsItselfIsStopped() async {
+        await #expect(processExitsWith: .failure) {
+            await MainActor.run { Contradiction().beginSphericalRecording(.front) { _ in false } }
+        }
+    }
+    #endif
 
     @MainActor
     @Test func aPictureAllAround() {

@@ -40,8 +40,9 @@ The first version.
   thumbnails and stills.
 - `SphericalPreviewPresenter`, `SphericalPreviewFrames` and
   `SphericalPreviewOutput`: a preview that follows the finger.
-- `sphericalLookGestures`, `SphericalLookSession`, and
-  `SphericalImmersivePicture` with the types beside it for visionOS.
+- `sphericalLookGestures`, `SphericalLookSession` with `SphericalLookPlayer` and
+  `SphericalNonRecordingLookPlayer`, and `SphericalImmersivePicture` with the
+  types beside it for visionOS.
 - `SphericalExportMode` and `SphericalRenderSpec`: what an export is written as.
 - `SphericalLog`: messages for diagnostics, silent until a sink is set.
 

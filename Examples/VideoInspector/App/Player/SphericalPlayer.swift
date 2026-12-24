@@ -12,6 +12,7 @@
 //
 //  This player does not record drags made while it plays: a drag turns the whole
 //  video. `SphericalLookPlayer` says what a player that records has to do.
+//  `SphericalNonRecordingLookPlayer` leaves all of that out.
 //
 
 import AVFoundation
@@ -19,7 +20,7 @@ import Observation
 import Trimly360Kit
 
 @Observable
-final class SphericalPlayer: SphericalLookPlayer {
+final class SphericalPlayer: SphericalNonRecordingLookPlayer {
     let player = AVPlayer()
     let liveView = LiveSphericalView()
     let frames = SphericalPreviewFrames()
@@ -112,7 +113,7 @@ final class SphericalPlayer: SphericalLookPlayer {
         }
     }
 
-    // MARK: - SphericalLookPlayer
+    // MARK: - SphericalNonRecordingLookPlayer
 
     var lookContext: SphericalLookContext {
         SphericalLookContext(
@@ -128,9 +129,6 @@ final class SphericalPlayer: SphericalLookPlayer {
         let time = player.currentTime().seconds
         return time.isFinite ? time : 0
     }
-
-    var sphericalLookRecords: Bool { false }
-    var isRecordingSphericalView: Bool { false }
 
     func sphericalView(at seconds: Double) -> SphericalView {
         liveView.view(at: seconds)
@@ -159,8 +157,4 @@ final class SphericalPlayer: SphericalLookPlayer {
         view = liveView.view(at: sphericalLookTime)
         redraw()
     }
-
-    func beginSphericalRecording(_ view: SphericalView, commit: @escaping (SphericalPathChanges) -> Bool) {}
-    func updateSphericalRecording(_ view: SphericalView) {}
-    func endSphericalRecording(committing: Bool) {}
 }

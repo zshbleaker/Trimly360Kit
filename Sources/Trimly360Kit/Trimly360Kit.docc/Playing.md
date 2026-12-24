@@ -92,9 +92,9 @@ the preview takes over the drawing or gives it back.
 
 `sphericalLookGestures(enabled:session:context:cropWidth:onHoldChanged:)` adds
 drag, pinch, double tap and, on the Mac, the scroll wheel to the view over the
-picture. Implement ``SphericalLookPlayer`` over your player; a player that never
-records answers false to `sphericalLookRecords` and leaves the recording methods
-empty. `Examples/VideoInspector` has a complete one. For a sphere around the viewer on
+picture. Implement ``SphericalNonRecordingLookPlayer`` over your player, as
+`Examples/VideoInspector` does, or ``SphericalLookPlayer`` if a drag made while
+playing is to be recorded as a motion of the view. For a sphere around the viewer on
 visionOS, see ``SphericalImmersivePicture``.
 
 ## Stills
