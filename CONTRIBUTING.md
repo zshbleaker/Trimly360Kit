@@ -7,9 +7,11 @@ Package.swift
 Sources/Trimly360Kit/     the library, one target and one dynamic product
   Probe/                  from tracks and bytes to a layout: requests, rules, outcomes
   Formats/                what each camera and each MP4 box says
-  Model/                  layouts, lens calibration, gravity over time
+  Model/                  layouts, lens calibration, gravity over time, views, export modes
   Geometry/               frames, lens models, levelling, where a direction is in the source
-  Motion/                 the camera's attitude: readers, fusion, evaluation
+  Motion/                 the camera's attitude: readers, fusion, evaluation, stabilization
+  Path/                   the view over time: keys, recording a drag, storing it
+  Rendering/              what a stitch is computed from
   IO/                     byte sources
   Apple/                  the only folder that uses AVFoundation
   Resources/              the privacy manifest

@@ -26,3 +26,10 @@ All notable changes to this package are described here. It follows
   Spherical Video V1 and V2 boxes.
 - `CameraBody` and the log profiles of DJI, GoPro and Insta360 recordings, and
   `DJIRecordingEdges` for recordings that a camera split into several files.
+- `SphericalView`, `SphericalViewPath` and `SphericalViewTimeline`: where someone
+  looks, over time and per clip, and `LiveSphericalView`, which holds it while a
+  video plays and records a drag.
+- `SphericalStabilization` and `SphericalMotionCorrection`: stabilization and
+  horizon lock as settings, joined with a file's telemetry.
+- `SphericalExportMode` and `SphericalRenderSpec`: what an export of a 360° video
+  is written as, its sizes, and what it renders.
