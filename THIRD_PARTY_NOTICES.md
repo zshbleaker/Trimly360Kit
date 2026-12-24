@@ -15,12 +15,14 @@ and `test/`, function by function or rule by rule:
   reader (`SphericalMetadata/SphericalVideoMetadataReader.swift`, after `spherical_probe.dart`) and the GoPro EAC
   geometry (`GoProEACGeometry.swift`).
 - `Model/LensCalibration.swift` (`dual_fisheye_calibration.dart`).
-- `Geometry/`: the frames and conventions (`SphericalMath.swift`, `Mat3.swift`), the lens models and poses (`LensProjection.swift`),
-  levelling (`Leveling.swift`), blending (`LensBlend.swift`) and the source texture samplers
+- `Geometry/`: the frames and conventions (`SphericalMath.swift`, `Mat3.swift`), the lens models and poses
+  (`LensProjection.swift`), levelling (`Leveling.swift`), blending (`LensBlend.swift`) and the source texture samplers
   (`RawSamplers.swift`, after `raw_sampler.dart`).
-- `Tests/`: the synthetic file builders (MP4, Insta360, DJI and GoPro, from `test/fixtures/`) and the tests and
-  expected values that come with the ported code, including the calibration values of an Insta360 X3 and a DJI
-  Osmo 360 that raw360-formats publishes.
+- `Tests/`: the synthetic file builders (MP4, Insta360, DJI and GoPro, from `test/fixtures/`), the test pattern with
+  its inverse lens models (`Support/Stitching/PatternFrames.swift`, after `dual_fisheye_frames.dart` and
+  `raw_frames.dart`), the CPU stitcher (`Support/Stitching/ReferenceStitcher.swift`, after `stitchRawRgba` in
+  `raw_sampler.dart`), and the tests and expected values that come with the ported code, including the calibration
+  values of an Insta360 X3 and a DJI Osmo 360 that raw360-formats publishes.
 
 ```
 MIT License
