@@ -110,8 +110,7 @@ public nonisolated struct SphericalProbeRequest: Codable, Hashable, Sendable {
         reading source: any SphericalByteSource,
         cameras: (any SphericalCameraCalibrationStore)? = nil
     ) throws -> SphericalInspection {
-        guard !videoTracks.isEmpty else { return SphericalInspection(request: self, outcome: .notProbed(.noVideoTrack)) }
-        guard hasValidTracks else { throw SphericalInputError.invalidTracks }
+        if let decided = try inspectWithoutReading() { return decided }
         switch SphericalFileExtensions.rawFormat(pathExtension: pathExtension) {
         case .insta360:
             let trailer = try Insta360TrailerReader.read(source)
@@ -129,15 +128,22 @@ public nonisolated struct SphericalProbeRequest: Codable, Hashable, Sendable {
             // The first gpmd packet only, for the same reason.
             return raw(SphericalProbe.goProLayout(videoTracks: videoTracks, startDown: try GoProGravityReader.startDown(source)))
         case nil:
-            switch SphericalProbe.declaredStitch(projection: declaredProjection, viewPacking: declaredViewPacking) {
-            case let .layout(layout):
-                return SphericalInspection(request: self, outcome: .supported(layout))
-            case .unsupportedStereo:
-                return SphericalInspection(request: self, outcome: .unsupported(.stereoPacking))
-            case .undeclared:
-                let metadata = try SphericalVideoMetadataReader.read(source)
-                return SphericalInspection(request: self, metadata: metadata, outcome: SphericalProbe.stitchedOutcome(metadata: metadata))
-            }
+            let metadata = try SphericalVideoMetadataReader.read(source)
+            return SphericalInspection(request: self, metadata: metadata, outcome: SphericalProbe.stitchedOutcome(metadata: metadata))
+        }
+    }
+
+    /// The part of ``inspect(reading:cameras:)`` that comes before the first
+    /// read: the verdict when the request alone decides it, nil when the bytes
+    /// do. For a caller who would have to open the file first.
+    func inspectWithoutReading() throws -> SphericalInspection? {
+        guard !videoTracks.isEmpty else { return SphericalInspection(request: self, outcome: .notProbed(.noVideoTrack)) }
+        guard hasValidTracks else { throw SphericalInputError.invalidTracks }
+        guard SphericalFileExtensions.rawFormat(pathExtension: pathExtension) == nil else { return nil }
+        return switch SphericalProbe.declaredStitch(projection: declaredProjection, viewPacking: declaredViewPacking) {
+        case let .layout(layout): SphericalInspection(request: self, outcome: .supported(layout))
+        case .unsupportedStereo: SphericalInspection(request: self, outcome: .unsupported(.stereoPacking))
+        case .undeclared: nil
         }
     }
 
