@@ -1,3 +1,11 @@
+//
+//  SphericalPreviewBufferTests.swift
+//  Trimly360KitTests
+//
+//  The preview keeps copies of its own, not the decoder's buffers: a decoder has
+//  few of them and stops when none comes back.
+//
+
 import CoreImage
 import CoreVideo
 import Foundation
