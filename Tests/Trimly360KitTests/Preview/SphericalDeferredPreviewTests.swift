@@ -254,7 +254,7 @@ struct SphericalDeferredPreviewTests {
             try await Task.sleep(for: .milliseconds(4))
         }
         player.pause()
-        print("[SPIKE] deferred preview through AVPlayer: shown=\(shownTimes.count) placeholders=\(placeholders) "
+        print("deferred preview through AVPlayer: shown=\(shownTimes.count) placeholders=\(placeholders) "
             + "lensFrames=\(hits) reached=\(player.currentTime().seconds) status=\(item.status.rawValue) "
             + "error=\(String(describing: item.error))")
 
