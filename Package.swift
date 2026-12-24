@@ -23,7 +23,12 @@ let package = Package(
             resources: [.process("Resources/PrivacyInfo.xcprivacy")],
             swiftSettings: swiftSettings
         ),
-        .testTarget(name: "Trimly360KitTests", dependencies: ["Trimly360Kit"], swiftSettings: swiftSettings),
+        .testTarget(
+            name: "Trimly360KitTests",
+            dependencies: ["Trimly360Kit"],
+            resources: [.copy("Fixtures/Spherical360Baseline")],
+            swiftSettings: swiftSettings
+        ),
         // What a caller outside of the package can do: plain `import` only.
         .testTarget(name: "PublicAPITests", dependencies: ["Trimly360Kit"], swiftSettings: swiftSettings),
     ],

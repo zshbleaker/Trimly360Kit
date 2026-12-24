@@ -91,6 +91,8 @@ struct SphericalLookGestureTests {
     func resetRule() {
         #expect(Gesture.reset(for: .clip(7)) == .clipFollowsDefault(7))
         #expect(Gesture.reset(for: .fileDefault) == .defaultToFront)
+        #expect(Gesture.reset(for: .clip(7), path: .init(.back)) == .clipFollowsDefault(7))
+        #expect(Gesture.reset(for: .fileDefault, path: .init(.back)) == .defaultToFront)
     }
 
     @Test("a re-based gesture goes on from the picture now: no jump, and only later input moves it")
