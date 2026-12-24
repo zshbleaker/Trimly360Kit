@@ -20,8 +20,11 @@ Sources/Trimly360Kit/     the library, one target and one dynamic product
   Resources/              the privacy manifest, the only resource
 Tests/Trimly360KitTests/  tests that may use @testable
 Tests/PublicAPITests/     what a caller can do with a plain import
+Examples/VideoInspector/  a SwiftUI app for macOS and iOS
 Tools/                    test script
 ```
+
+The DocC catalog is in `Sources/Trimly360Kit/Trimly360Kit.docc`.
 
 ## Testing
 
@@ -30,6 +33,7 @@ Tools/test.sh               # all tests, on this Mac
 Tools/test.sh --asan        # under AddressSanitizer
 Tools/test.sh --tsan        # under ThreadSanitizer
 Tools/test.sh --platforms   # compile for iOS, tvOS and visionOS devices
+Tools/test.sh --example     # build the example app for macOS and iOS
 ```
 
 Tests that stitch need a GPU that compiles the kernels. On a machine without one,
@@ -38,6 +42,39 @@ such as some hosted runners, they are skipped and say so, and the rest still run
 
 A fix starts with a test that fails for the reason of the fault. Tests use Swift
 Testing.
+
+Code in the README and in the documentation has to stand, line for line, in a test
+under `Tests/PublicAPITests`, and `DocumentationTests` compares them. Change the
+test and the text together.
+
+## Rules that must not be lost
+
+**Stored encodings stay.** Callers keep these values in their own files and
+databases: `SphericalProbeRequest`, `SphericalLayout` with everything in it
+(calibration, face geometry, bounds), `SphericalView`, `SphericalViewPath`,
+`SphericalStabilization`, `SphericalExportMode`, `SphericalFrameSpec` and the raw
+values of the enums in them. Keys, raw values and defaults for missing keys do not
+change, and an older record keeps decoding. `StoredEncodingTests` and the Codable
+tests hold the bytes. `SphericalFrameSpec.cacheKey` names stored pictures: change
+its version only when a still has to look different, because every stored still is
+then rendered again.
+
+**Reads stay bounded.** Every read of a file has an upper limit and a damaged
+file does not raise it. Probing reads a small part of a file, never its telemetry.
+A new read says what it costs in the documentation, and a changed limit is a change
+of behaviour.
+
+**One kernel per library.** Each Core Image kernel in `SphericalKernel.swift` is
+compiled from its own source string. Compiled together, a `CIContext` that has
+rendered one of them draws the others black.
+
+**No resource but the privacy manifest.** An app can then embed the framework and
+leave the package's resource bundle out. Do not add resources or use
+`Bundle.module`.
+
+**No serial numbers in messages.** A serial number identifies one person's camera.
+It goes into layouts and `CameraBody`, never into `SphericalLog`, errors or
+descriptions, and neither do names of files or paths.
 
 ## Test data
 
@@ -78,3 +115,17 @@ shows the same.
   numbers.
 - Errors describe themselves in English for logs. They are no `LocalizedError`: the
   words an app shows are the app's.
+
+## Releasing
+
+1. In `CHANGELOG.md`, put the changes under the new version and its date, and add
+   the link to the release at the bottom. Say which cameras or files a change of
+   behaviour affects.
+2. Run `Tools/test.sh`, `Tools/test.sh --asan` and `Tools/test.sh --tsan`.
+3. Run `Tools/test.sh --platforms` and `Tools/test.sh --example`.
+4. Tag the commit with the bare version, such as `1.0.0`, and push the tag. A tag
+   that has been pushed is never moved.
+5. Make a GitHub release of the tag, with the changelog entries as its notes.
+
+A new case of a public enum breaks the exhaustive switches of callers, so it waits
+for a major version.

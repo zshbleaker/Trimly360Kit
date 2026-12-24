@@ -1,0 +1,55 @@
+name: A file is read or shown wrongly
+description: A 360° file that is not recognised, or whose picture or telemetry is wrong.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Do not attach the file or parts of it, and do not paste what a camera
+        wrote into it.** Camera files carry serial numbers, times and often GPS
+        positions, and this page is public. Describe the file, or make a small one
+        with invented values that shows the same. For a file that crashes or hangs
+        the library, report it privately (see SECURITY.md).
+  - type: input
+    id: camera
+    attributes:
+      label: Camera
+      placeholder: Insta360 X5
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Camera firmware
+      description: Or the program and version that wrote the file.
+    validations:
+      required: true
+  - type: input
+    id: mode
+    attributes:
+      label: Recording mode
+      description: Resolution, frame rate, colour mode, and what else was switched on.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Outcome
+      description: >-
+        What `inspection.outcome` says (with its reason), and the id, width and
+        height of each video track in `inspection.request`. Leave out serial
+        numbers: do not print the layout or the calibration whole.
+      placeholder: unsupported(rawTrackLayout); tracks 1 3840×3840, 2 3840×3840
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected, and what happened
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Version of Trimly360Kit, platform and system version
+    validations:
+      required: true

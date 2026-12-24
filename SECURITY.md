@@ -11,8 +11,7 @@ and makes no network connections of its own.
 
 ## Supported versions
 
-Nothing is released yet. From the first release on, fixes go into the newest
-version of the newest major version.
+Fixes go into the newest version of the newest major version.
 
 ## Reporting a vulnerability
 
