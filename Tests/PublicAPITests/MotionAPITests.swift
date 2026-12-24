@@ -77,7 +77,7 @@ struct MotionAPITests {
     @Test func aFailedReadIsNotMissingTelemetry() {
         let error = SphericalMotionReadError.sampleTableTooLarge(size: 1 << 30)
         #expect(error != .truncatedMoov)
-        #expect(error.localizedDescription.contains("1073741824"))
+        #expect(error.description.contains("1073741824"))
         // A movie box that says it is longer than the file.
         let cut = SyntheticMP4.uint32(4096) + Data("moov".utf8) + Data(count: 64)
         #expect(throws: SphericalMotionReadError.truncatedMoov) {
