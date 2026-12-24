@@ -75,4 +75,14 @@ struct SphericalLocalLookOverlayTests {
         #expect(readOnly.absorb(changes, clipsToo: true).isEmpty)
         #expect(readOnly.clips[a] == .init(.left))
     }
+
+    @Test("the double tap outside clips always answers — the local look has nothing to protect")
+    func outsideResetAlwaysAnswers() throws {
+        let moving = try #require(SphericalViewPath(keys: [
+            .init(time: 1, view: .front, easesToNext: true),
+            .init(time: 2, view: .back, easesToNext: true),
+        ]))
+        #expect(SphericalLookGesture<UUID>.reset(for: .fileDefault, path: moving) == .defaultToFront)
+        #expect(SphericalLookGesture<UUID>.reset(for: .clip(a), path: moving) == nil, "a clip's recorded motion still needs the menu")
+    }
 }

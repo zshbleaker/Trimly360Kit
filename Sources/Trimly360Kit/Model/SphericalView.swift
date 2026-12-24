@@ -108,6 +108,22 @@ public nonisolated struct SphericalView: Hashable, Sendable {
 
     // MARK: - Gestures
 
+    /// The view turned by a step, as an arrow key does, normalized: the yaw wraps
+    /// round and the pitch stops at the poles. A step that is not finite turns
+    /// nothing.
+    ///
+    /// - Parameters:
+    ///   - yaw: Degrees to the right.
+    ///   - pitch: Degrees up.
+    public func turned(yaw: Double, pitch: Double) -> SphericalView {
+        guard yaw.isFinite, pitch.isFinite else { return self }
+        return SphericalView(
+            yawDegrees: yawDegrees + yaw,
+            pitchDegrees: pitchDegrees + pitch,
+            fovDegrees: fovDegrees
+        ).normalized
+    }
+
     /// The view after a drag of (dx, dy) pixels over a viewport
     /// `viewportWidth` pixels wide: the picture follows the finger, so the
     /// view turns the other way, pixels to degrees by the FOV over the width
