@@ -27,6 +27,6 @@ public nonisolated struct SphericalDataSource: SphericalByteSource {
     public func read(at offset: Int64, count: Int) throws -> Data {
         guard offset >= 0, offset < Int64(data.count), count > 0 else { return Data() }
         let start = data.startIndex + Int(offset)
-        return data[start..<min(data.endIndex, start + count)]
+        return data[start..<(start + min(count, data.endIndex - start))]
     }
 }

@@ -51,6 +51,11 @@ struct ByteSourceAPITests {
         #expect(source.recorded == [0..<4, 8..<12])
     }
 
+    @Test func onlyAFileURLNamesALocalFile() throws {
+        let url = try #require(URL(string: "https://example.com/clip.insv"))
+        #expect(throws: SphericalInputError.nonFileURL) { _ = try LocalSphericalByteSource(url: url) }
+    }
+
     @Test func aSourceCanBeUsedFromAnotherTask() async throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("trimly360-\(UUID().uuidString)")
         try Data([1, 2, 3]).write(to: url)

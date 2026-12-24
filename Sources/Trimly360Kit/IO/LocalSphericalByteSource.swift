@@ -23,9 +23,10 @@ public nonisolated final class LocalSphericalByteSource: SphericalByteSource {
 
     /// Opens the file at a file URL for reading.
     ///
-    /// - Throws: `POSIXError` if the file cannot be opened or its size cannot
-    ///   be read.
+    /// - Throws: ``SphericalInputError/nonFileURL`` for any other URL, and
+    ///   `POSIXError` if the file cannot be opened or its size cannot be read.
     public init(url: URL) throws {
+        guard url.isFileURL else { throw SphericalInputError.nonFileURL }
         let fd = url.withUnsafeFileSystemRepresentation { path in path.map { Darwin.open($0, O_RDONLY) } ?? -1 }
         guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         var info = stat()

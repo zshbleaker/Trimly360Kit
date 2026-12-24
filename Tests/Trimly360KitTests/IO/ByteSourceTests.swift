@@ -68,6 +68,15 @@ struct ByteSourceTests {
         #expect(try source.read(at: 0, count: 65).count == 64)
     }
 
+    /// The end of such a range is past the largest integer.
+    @Test(arguments: SourceKind.allCases)
+    func aHugeCountStopsAtTheEnd(_ kind: SourceKind) throws {
+        let source = try makeSource(kind, of: bytes)
+        #expect(try source.read(at: 0, count: .max).count == 64)
+        #expect(try source.read(at: 60, count: .max) == Data([60, 61, 62, 63]))
+        #expect(try SphericalDataSource(bytes[16..<32]).read(at: 14, count: .max) == Data([30, 31]))
+    }
+
     @Test(arguments: SourceKind.allCases)
     func nothingOutsideTheFile(_ kind: SourceKind) throws {
         let source = try makeSource(kind, of: bytes)
@@ -114,6 +123,14 @@ struct ByteSourceTests {
         } throws: { error in
             (error as? POSIXError)?.code == .ENOENT
         }
+    }
+
+    /// Its path may name a file here all the same: that is not the file asked for.
+    @Test func aURLThatIsNoFileURLThrows() throws {
+        let file = try TemporaryFile(bytes)
+        let remote = try #require(URL(string: "https://example.com" + file.url.path))
+        #expect(remote.path == file.url.path)
+        #expect(throws: SphericalInputError.nonFileURL) { _ = try LocalSphericalByteSource(url: remote) }
     }
 
     @Test func releasingTheSourceClosesTheFile() throws {
