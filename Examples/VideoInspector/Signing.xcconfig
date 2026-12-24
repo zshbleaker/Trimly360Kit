@@ -1,0 +1,12 @@
+// Signing of the example.
+//
+// As it is, the Mac build is signed to run on this Mac only. To run it on an
+// iPhone or iPad, copy Local.xcconfig.example to Local.xcconfig, which git
+// ignores, and fill in your Team ID.
+
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_IDENTITY[sdk=macosx*] = -
+DEVELOPMENT_TEAM =
+VIDEO_INSPECTOR_IDENTIFIER = com.example.VideoInspector
+
+#include? "Local.xcconfig"

@@ -1,0 +1,7 @@
+// Copy to Local.xcconfig (ignored by git) and replace the placeholders.
+
+// The ten characters of your Team ID, shown at developer.apple.com under Membership.
+DEVELOPMENT_TEAM = ABCDE12345
+
+// An identifier of your own.
+// VIDEO_INSPECTOR_IDENTIFIER = com.example.VideoInspector

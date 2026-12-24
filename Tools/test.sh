@@ -6,6 +6,7 @@
 #   Tools/test.sh --tsan               under ThreadSanitizer
 #   Tools/test.sh --filter ByteSource  further arguments go to `swift test`
 #   Tools/test.sh --platforms          compile only, for iOS, tvOS and visionOS devices
+#   Tools/test.sh --example            build the example app for macOS and iOS
 #
 # Each sanitizer builds into a directory of its own under .build, so switching
 # between them does not rebuild everything.
@@ -17,6 +18,7 @@ ARGS=()
 BUILD=".build"
 SANITIZER=""
 PLATFORMS=""
+EXAMPLE=""
 
 for argument in "$@"; do
     case "${argument}" in
@@ -28,6 +30,7 @@ for argument in "$@"; do
             SANITIZER="${argument}"
             ;;
         --platforms) PLATFORMS="yes" ;;
+        --example) EXAMPLE="yes" ;;
         *) ARGS+=("${argument}") ;;
     esac
 done
@@ -42,6 +45,21 @@ if [[ -n "${PLATFORMS}" ]]; then
         echo "test.sh: build for ${platform}"
         xcodebuild build -quiet -scheme Trimly360Kit -destination "generic/platform=${platform}" \
             -derivedDataPath "${ROOT}/.build/platforms"
+    done
+    exit 0
+fi
+
+if [[ -n "${EXAMPLE}" ]]; then
+    if [[ -n "${SANITIZER}" || ${#ARGS[@]} -gt 0 ]]; then
+        echo "test.sh: --example takes no other arguments" >&2
+        exit 2
+    fi
+    for platform in macOS iOS; do
+        echo "test.sh: build the example for ${platform}"
+        # Without signing, so that no certificate is needed.
+        xcodebuild build -quiet -project "${ROOT}/Examples/VideoInspector/VideoInspector.xcodeproj" \
+            -scheme VideoInspector -destination "generic/platform=${platform}" \
+            -derivedDataPath "${ROOT}/.build/example" CODE_SIGNING_ALLOWED=NO
     done
     exit 0
 fi
