@@ -25,7 +25,7 @@ struct SphericalPreviewBufferTests {
         var made: CVPixelBufferPool?
         try #require(CVPixelBufferPoolCreate(nil, nil, attributes(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange) as CFDictionary, &made) == kCVReturnSuccess)
         let pool = try #require(made)
-        let frames = SphericalPreviewFrames()
+        let frames = SphericalPreviewFrames(now: { 0 }) // no surface refreshes here
         let surface = NSObject()
         frames.attachDisplay(owner: surface, onActivity: {})
         let recipe = recipe()
@@ -56,7 +56,7 @@ struct SphericalPreviewBufferTests {
         let source = try #require(made)
         fill(source, with: 73)
         CVBufferSetAttachment(source, kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_2020, .shouldPropagate)
-        let frames = SphericalPreviewFrames()
+        let frames = SphericalPreviewFrames(now: { 0 }) // no surface refreshes here
         let surface = NSObject()
         frames.attachDisplay(owner: surface, onActivity: {})
         #expect(frames.put(.init(seconds: 0, lenses: [source, nil, source], recipe: recipe())))

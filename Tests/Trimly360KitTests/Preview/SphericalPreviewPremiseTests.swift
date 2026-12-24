@@ -47,7 +47,7 @@ struct SphericalPreviewPremiseTests {
 
     @Test("a placeholder that lost its mark on the way is still known by identity")
     func placeholderByIdentity() throws {
-        let frames = SphericalPreviewFrames()
+        let frames = SphericalPreviewFrames(now: { 0 }) // no surface refreshes here
         let placeholder = try buffer()
         SphericalPreviewFrames.markPlaceholder(placeholder)
         frames.registerPlaceholder(placeholder)
@@ -59,7 +59,7 @@ struct SphericalPreviewPremiseTests {
 
     @Test("a deferred time coming back as an unrecognizable frame stops the deferral for good")
     func unrecognizedPlaceholderFallsBack() throws {
-        let frames = SphericalPreviewFrames()
+        let frames = SphericalPreviewFrames(now: { 0 }) // no surface refreshes here
         frames.attachDisplay(owner: surface, onActivity: {})
         let modeChanges = Counter()
         frames.setModeObserver { modeChanges.increment() }

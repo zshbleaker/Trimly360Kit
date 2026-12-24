@@ -214,7 +214,8 @@ struct SphericalLensReuseTests {
         let recipe = try Self.recipe(.dualFisheye(.twoTracks(lens0: 1, lens1: 2), try Self.x5()))
         let lenses: [CVPixelBuffer?] = [try Self.lens(format: format, seed: 0), try Self.lens(format: format, seed: 90)]
         let frame = SphericalPreviewFrames.Frame(seconds: 3, lenses: lenses, recipe: recipe)
-        let renderer = SphericalPreviewRenderer(idleRelease: 0.2)
+        // Comparing pictures may take seconds; that must not count as idling.
+        let renderer = SphericalPreviewRenderer(idleRelease: 600)
 
         for step in 0..<4 {
             let view = SphericalView(yawDegrees: Double(step) * 9, pitchDegrees: -5)
@@ -238,10 +239,15 @@ struct SphericalLensReuseTests {
 
         try renderer.drawForTesting(frame, view: Self.view, into: drawn)
         #expect(renderer.holdsPreparedLenses)
+
+        let idling = SphericalPreviewRenderer(idleRelease: 1)
+        try idling.drawForTesting(frame, view: Self.view, into: drawn)
+        try idling.drawForTesting(frame, view: Self.view, into: drawn)
+        #expect(idling.holdsPreparedLenses)
         let deadline = ContinuousClock.now + .seconds(30)
-        while renderer.holdsPreparedLenses, ContinuousClock.now < deadline {
+        while idling.holdsPreparedLenses, ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(50))
         }
-        #expect(!renderer.holdsPreparedLenses, "an idle renderer holds no lens copies")
+        #expect(!idling.holdsPreparedLenses, "an idle renderer holds no lens copies")
     }
 }

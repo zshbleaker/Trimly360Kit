@@ -1,0 +1,4 @@
+# Metal runs a command buffer's completion handler after the commit that follows the
+# handler's making, but ThreadSanitizer does not see how, and takes the buffers handed
+# over that way for shared ones.
+race:HeldBuffers.release

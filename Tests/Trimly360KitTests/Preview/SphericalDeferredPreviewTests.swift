@@ -130,7 +130,7 @@ struct SphericalDeferredPreviewTests {
 
     @Test("a surface coming or going flips the mode, tells the observer once, and leaves nothing behind", .stitchesOnGPU)
     func modeChanges() async throws {
-        let frames = SphericalPreviewFrames()
+        let frames = SphericalPreviewFrames(now: { 0 }) // no surface refreshes here
         let flips = Counter()
         frames.setModeObserver { flips.increment() }
         frames.attachDisplay(owner: surface, onActivity: {})

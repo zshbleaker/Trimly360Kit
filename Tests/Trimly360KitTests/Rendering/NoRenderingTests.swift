@@ -9,6 +9,7 @@
 
 #if os(macOS)
 import CoreImage
+import Darwin
 import Foundation
 import ObjectiveC
 import Synchronization
@@ -50,7 +51,17 @@ private nonisolated enum CoreImageWatch {
 
 @Suite("Reading without rendering")
 struct NoRenderingTests {
-    @Test("inspecting and opening a file, and reading its telemetry, make no context and compile no kernel")
+    /// A process that a test starts is launched without the sanitizer's runtime in
+    /// front, and stops at once.
+    private static let isSanitized: Bool = {
+        let everywhere = UnsafeMutableRawPointer(bitPattern: -2)
+        return dlsym(everywhere, "__asan_init") != nil || dlsym(everywhere, "__tsan_init") != nil
+    }()
+
+    @Test(
+        "inspecting and opening a file, and reading its telemetry, make no context and compile no kernel",
+        .disabled(if: isSanitized, "A process of its own does not start under a sanitizer.")
+    )
     func readingOnly() async {
         await #expect(processExitsWith: .success) {
             try CoreImageWatch.start()

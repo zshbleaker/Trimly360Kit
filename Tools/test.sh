@@ -48,7 +48,11 @@ fi
 
 case "${SANITIZER}" in
     --asan) ARGS+=(--sanitize=address); BUILD=".build/asan" ;;
-    --tsan) ARGS+=(--sanitize=thread); BUILD=".build/tsan" ;;
+    --tsan)
+        ARGS+=(--sanitize=thread)
+        BUILD=".build/tsan"
+        export TSAN_OPTIONS="suppressions='${ROOT}/Tools/tsan-suppressions.txt'${TSAN_OPTIONS:+:${TSAN_OPTIONS}}"
+        ;;
 esac
 
 swift test --package-path "${ROOT}" --scratch-path "${ROOT}/${BUILD}" ${ARGS[@]+"${ARGS[@]}"}

@@ -240,10 +240,11 @@ struct LiveSphericalViewTests {
     }
 
     /// Whether `work`, run on another thread, finishes within ten seconds (a hang detector, not a speed check) —
-    /// false while this thread holds the box's lock.
+    /// false while this thread holds the box's lock. A thread of its own: the tests beside this one may keep every
+    /// thread of the shared pools busy for longer.
     private static func completes(_ work: @escaping @Sendable () -> Void) -> Bool {
         let done = DispatchSemaphore(value: 0)
-        DispatchQueue.global().async {
+        Thread.detachNewThread {
             work()
             done.signal()
         }
