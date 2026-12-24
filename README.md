@@ -5,7 +5,7 @@ holds, how its lenses and pictures are laid out, and the camera's attitude. It
 is meant for apps that index, play or render such files with code of their own.
 
 **Status: in development.** Nothing is released. Probing, the file formats, the
-geometry and the telemetry are here; the one-call entry for a local file, an
+geometry, the telemetry and the one-call entry for a local file are here; an
 example and a guide are not yet. Names and behaviour may change.
 
 ## Platforms

@@ -7,6 +7,8 @@ All notable changes to this package are described here. It follows
 
 ### Added
 
+- `SphericalVideo`: opens a local file by its URL, says whether it is a 360°
+  video and loads its telemetry on request.
 - `SphericalByteSource`, what the library reads a video file through, with a
   default for reading several ranges at once.
 - `LocalSphericalByteSource` for a local file and `SphericalDataSource` for a

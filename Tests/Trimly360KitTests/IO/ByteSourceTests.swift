@@ -5,34 +5,11 @@
 //  The contract of `SphericalByteSource`, on the memory and the file source.
 //
 
-import Darwin
 import Foundation
 import Testing
 @testable import Trimly360Kit
 
 private nonisolated let bytes = Data(0..<64)
-
-/// A temporary file that is removed with the value.
-private nonisolated final class TemporaryFile {
-    let url: URL
-
-    init(_ data: Data) throws {
-        url = FileManager.default.temporaryDirectory.appendingPathComponent("trimly360-\(UUID().uuidString)")
-        try data.write(to: url)
-    }
-
-    deinit { try? FileManager.default.removeItem(at: url) }
-
-    /// How many descriptors of this process have the file open.
-    func openDescriptors() throws -> Int {
-        var file = stat()
-        guard stat(url.path, &file) == 0 else { throw POSIXError(.ENOENT) }
-        return (0..<getdtablesize()).count { descriptor in
-            var open = stat()
-            return fstat(descriptor, &open) == 0 && open.st_dev == file.st_dev && open.st_ino == file.st_ino
-        }
-    }
-}
 
 enum SourceKind: CaseIterable {
     case memory
