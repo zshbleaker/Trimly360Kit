@@ -31,6 +31,7 @@ macOS and iOS that shows all of it.
 With SwiftPM, in `Package.swift`:
 
 ```swift
+platforms: [.macOS(.v26), .iOS(.v26)],  // and .tvOS(.v26), .visionOS(.v26)
 dependencies: [
     .package(url: "https://github.com/zshbleaker/Trimly360Kit", from: "1.0.0"),
 ],
@@ -42,6 +43,8 @@ targets: [
 In Xcode: File > Add Package Dependencies, enter
 `https://github.com/zshbleaker/Trimly360Kit`, keep the rule Up to Next Major
 Version from 1.0.0, and add the `Trimly360Kit` product to your target.
+
+The examples here need `import AVFoundation` and `import Trimly360Kit`.
 
 The product is a dynamic library. In an app with extensions, **link it
 everywhere and embed it once**:
@@ -59,7 +62,8 @@ The package brings its own privacy manifest.
 ## Playing and thumbnails
 
 A composition stitches the video, so `AVPlayer`, `AVAssetReader`,
-`AVAssetImageGenerator` and `AVAssetExportSession` work with it:
+`AVAssetImageGenerator` and `AVAssetExportSession` work with it. `AVPlayerItem`
+is made on the main actor, so run these lines there:
 
 ```swift
 let playable = try await SphericalComposition.playableAsset(from: asset, layout: layout)
@@ -154,9 +158,10 @@ documented; nothing from that camera has been run.
 - No photos (`.insp`, GoPro's `.36p`).
 - One file holds a whole recording. A camera that writes one lens into each of
   two files is not supported.
-- The file extension decides whose rules apply (`insv`, `osv`, `360`, else a
-  finished video). The content is not sniffed: a renamed raw file is not
-  recognised.
+- The file extension decides whose rules apply: `insv`, `osv` and `360` are raw
+  recordings, `mp4`, `mov`, `m4v` and `qt` finished videos, and
+  `SphericalVideo.open` looks at no other file. The content is not sniffed: a
+  renamed raw file is not recognised.
 - Lenses are blended by angle. There is no correction for parallax or for a
   difference in exposure.
 - Stabilization turns the picture; it does not correct rolling shutter.
@@ -170,7 +175,7 @@ An Insta360 keeps its lens parameters in the file. When they are missing, for
 example after another tool rewrote the file, the library uses typical values of
 the X3, and for an Osmo 360 without them typical values of that model. Seams can
 then be off by some pixels. `LensCalibration.source` says `.nominal`; a caller
-who needs measured values refuses it, or passes a
+who needs measured values refuses it. For an Insta360, a caller can also pass a
 `SphericalCameraCalibrationStore` to borrow those of another file of the same
 camera.
 
