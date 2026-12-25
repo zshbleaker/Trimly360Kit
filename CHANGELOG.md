@@ -1,9 +1,10 @@
 # Changelog
 
 All notable changes to this package are described here. It follows
-[Semantic Versioning](https://semver.org).
+[Semantic Versioning](https://semver.org), with one exception: 2.1.0 is a minor
+version that breaks the API.
 
-## [Unreleased]
+## [2.1.0] - 2026-12-25
 
 What the same file gives now:
 
@@ -13,7 +14,9 @@ What the same file gives now:
 
 ### Breaking changes
 
-The next release is a minor version, and it breaks the API all the same.
+This is a minor version, and it breaks the API all the same: with `from: "2.0.0"` an
+update brings it in. Stay on 2.0.x with `.upToNextMinor(from: "2.0.1")` until you have
+moved over.
 
 - `SphericalProbe.VideoTrack` is now `SphericalVideoTrack`, with the same members
   and the same encoded form: rename it where you write it.
@@ -202,6 +205,8 @@ The first version.
 - iOS, macOS, tvOS or visionOS 26 or later, a Swift 6.2 toolchain or later. Tests
   run on macOS only.
 
+[2.1.0]: https://github.com/zshbleaker/Trimly360Kit/releases/tag/2.1.0
+[2.0.1]: https://github.com/zshbleaker/Trimly360Kit/releases/tag/2.0.1
 [2.0.0]: https://github.com/zshbleaker/Trimly360Kit/releases/tag/2.0.0
 [1.1.0]: https://github.com/zshbleaker/Trimly360Kit/releases/tag/1.1.0
 [1.0.0]: https://github.com/zshbleaker/Trimly360Kit/releases/tag/1.0.0
