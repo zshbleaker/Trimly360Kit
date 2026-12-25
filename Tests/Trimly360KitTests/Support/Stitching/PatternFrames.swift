@@ -12,6 +12,7 @@
 //  THIRD_PARTY_NOTICES.md).
 //
 
+import TrimlyMediaKitTestSupport
 import Foundation
 import Testing
 @testable import Trimly360Kit

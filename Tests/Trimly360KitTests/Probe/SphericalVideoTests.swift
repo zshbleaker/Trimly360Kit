@@ -6,6 +6,7 @@
 //  that it answers as the steps done by hand do, and how long it keeps a file open.
 //
 
+import TrimlyMediaKitTestSupport
 @_spi(Trimly360Kit) import TrimlyMediaKit
 import AVFoundation
 import Foundation

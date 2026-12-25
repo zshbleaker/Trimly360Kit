@@ -8,6 +8,7 @@
 //  `LensSamplingTests`.
 //
 
+import TrimlyMediaKitTestSupport
 import Foundation
 import Testing
 @testable import Trimly360Kit

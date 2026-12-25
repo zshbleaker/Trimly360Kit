@@ -6,6 +6,7 @@
 //  needed, or by the correction the player shows.
 //
 
+import TrimlyMediaKitTestSupport
 @_spi(Trimly360Kit) import TrimlyMediaKit
 import Foundation
 import simd

@@ -8,6 +8,7 @@
 //  cut it there is tested with them.
 //
 
+import TrimlyMediaKitTestSupport
 @_spi(Trimly360Kit) import TrimlyMediaKit
 import Foundation
 import simd

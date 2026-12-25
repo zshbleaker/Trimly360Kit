@@ -7,6 +7,7 @@
 //  layout's rotations (`viewToLens_i · R_view`).
 //
 
+import TrimlyMediaKitTestSupport
 import Foundation
 import Testing
 @testable import Trimly360Kit

@@ -7,6 +7,7 @@
 //  tracks the layout cannot be of.
 //
 
+import TrimlyMediaKitTestSupport
 import CoreMedia
 import Foundation
 import Testing

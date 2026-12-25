@@ -9,6 +9,7 @@
 //  decodes.
 //
 
+import TrimlyMediaKitTestSupport
 import Foundation
 
 nonisolated enum PlayableMovie {

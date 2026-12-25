@@ -13,6 +13,7 @@
 //  That is why `SphericalKernel` compiles one library per kernel.
 //
 
+import TrimlyMediaKitTestSupport
 @_spi(Trimly360Kit) import TrimlyMediaKit
 import CoreImage
 import CoreVideo

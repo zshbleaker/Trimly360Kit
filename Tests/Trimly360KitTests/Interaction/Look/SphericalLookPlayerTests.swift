@@ -6,6 +6,7 @@
 //  layout and asset options, and looking around in it.
 //
 
+import TrimlyMediaKitTestSupport
 @_spi(Trimly360Kit) import TrimlyMediaKit
 import AVFoundation
 import Foundation

@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/zshbleaker/TrimlyMediaKit",
       "state" : {
-        "revision" : "61fb290500d7cea3ef72893b5ee86d5ce3be76c8",
-        "version" : "1.0.0"
+        "revision" : "a9f117444c3e711d7aa7887305126e68e91594af",
+        "version" : "1.1.0"
       }
     }
   ],

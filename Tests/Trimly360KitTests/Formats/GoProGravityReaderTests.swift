@@ -1,3 +1,4 @@
+import TrimlyMediaKitTestSupport
 @_spi(Trimly360Kit) import TrimlyMediaKit
 import Foundation
 import Testing

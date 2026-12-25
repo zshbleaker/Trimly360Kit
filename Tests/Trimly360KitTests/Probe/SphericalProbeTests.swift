@@ -10,6 +10,7 @@
 //  and the tail. Why a file has no layout is `SphericalInspectionTests`'.
 //
 
+import TrimlyMediaKitTestSupport
 @_spi(Trimly360Kit) import TrimlyMediaKit
 import Foundation
 import Testing

@@ -7,6 +7,7 @@
 //  and says every part of the render, and `.sourceColor` keeps the source's tags.
 //
 
+import TrimlyMediaKitTestSupport
 import AVFoundation
 import CoreImage
 import Foundation

@@ -9,6 +9,7 @@
 //  parent box size on the way down.
 //
 
+import TrimlyMediaKitTestSupport
 @_spi(Trimly360Kit) import TrimlyMediaKit
 import Foundation
 import Testing

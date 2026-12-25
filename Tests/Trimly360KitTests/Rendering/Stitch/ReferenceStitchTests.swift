@@ -10,6 +10,7 @@
 //  from raw360-formats' stitch tests (MIT, see THIRD_PARTY_NOTICES.md).
 //
 
+import TrimlyMediaKitTestSupport
 import CoreMedia
 import Foundation
 import Testing

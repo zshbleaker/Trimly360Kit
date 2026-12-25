@@ -8,6 +8,7 @@
 //  raw360-formats `test/dji_osv_test.dart`.
 //
 
+import TrimlyMediaKitTestSupport
 import Foundation
 import Testing
 @testable import Trimly360Kit

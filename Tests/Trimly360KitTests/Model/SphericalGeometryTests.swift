@@ -6,6 +6,7 @@
 //  relations between them a renderer relies on.
 //
 
+import TrimlyMediaKitTestSupport
 import Foundation
 import Testing
 @testable import Trimly360Kit

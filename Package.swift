@@ -20,7 +20,7 @@ let package = Package(
         .library(name: "Trimly360Kit", type: .dynamic, targets: ["Trimly360Kit"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/zshbleaker/TrimlyMediaKit", .upToNextMinor(from: "1.0.0")),
+        .package(url: "https://github.com/zshbleaker/TrimlyMediaKit", .upToNextMinor(from: "1.1.0")),
     ],
     targets: [
         .target(
@@ -31,7 +31,7 @@ let package = Package(
         ),
         .testTarget(
             name: "Trimly360KitTests",
-            dependencies: ["Trimly360Kit", media],
+            dependencies: ["Trimly360Kit", media, .product(name: "TrimlyMediaKitTestSupport", package: "TrimlyMediaKit")],
             resources: [.copy("Fixtures/Spherical360Baseline")],
             swiftSettings: swiftSettings
         ),

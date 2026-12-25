@@ -4,6 +4,16 @@ All notable changes to this package are described here. It follows
 [Semantic Versioning](https://semver.org), with one exception: 2.1.0 is a minor
 version that breaks the API.
 
+## [2.2.0] - 2026-12-25
+
+What the same file gives now:
+
+- Probe results (layout, calibration, camera body): unchanged.
+- Telemetry (samples, clock origin, axes, fusion): unchanged.
+- Default colour and frame timing: unchanged.
+
+Requires TrimlyMediaKit 1.1.x. Tests use its separate `TrimlyMediaKitTestSupport` product for synthetic camera files.
+
 ## [2.1.0] - 2026-12-25
 
 What the same file gives now:
