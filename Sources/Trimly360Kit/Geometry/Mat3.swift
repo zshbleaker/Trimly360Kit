@@ -8,6 +8,7 @@
 //
 
 import Foundation
+import simd
 
 /// A 3 × 3 matrix, row-major, for column vectors: `m.apply(v)` is `m · v`, and
 /// `(a * b).apply(v)` is `a.apply(b.apply(v))`.
@@ -116,6 +117,18 @@ public nonisolated struct Mat3: Hashable, Codable, Sendable {
             2 * (qx * qy + qz * qw), 1 - 2 * (qx * qx + qz * qz), 2 * (qy * qz - qx * qw),
             2 * (qx * qz - qy * qw), 2 * (qy * qz + qx * qw), 1 - 2 * (qx * qx + qy * qy),
         ])
+    }
+}
+
+nonisolated extension Mat3 {
+    /// The rotation matrix of the unit quaternion `q`.
+    init(_ q: simd_quatd) {
+        self = Mat3.quaternion(w: q.real, x: q.imag.x, y: q.imag.y, z: q.imag.z) ?? .identity
+    }
+
+    /// The quaternion of this matrix, a proper rotation.
+    var rotationQuaternion: simd_quatd {
+        simd_normalize(simd_quatd(simd_double3x3(columns: (column(0), column(1), column(2)))))
     }
 }
 

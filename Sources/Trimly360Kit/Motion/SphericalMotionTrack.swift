@@ -19,18 +19,6 @@
 import Foundation
 import simd
 
-nonisolated extension Mat3 {
-    /// The rotation matrix of the unit quaternion `q`.
-    init(_ q: simd_quatd) {
-        self = Mat3.quaternion(w: q.real, x: q.imag.x, y: q.imag.y, z: q.imag.z) ?? .identity
-    }
-
-    /// The quaternion of this matrix, a proper rotation.
-    var rotationQuaternion: simd_quatd {
-        simd_normalize(simd_quatd(simd_double3x3(columns: (column(0), column(1), column(2)))))
-    }
-}
-
 /// How a camera turned while it recorded.
 ///
 /// An attitude is the rotation from the camera's frame to a world frame that

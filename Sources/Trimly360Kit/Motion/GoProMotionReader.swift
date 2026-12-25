@@ -95,6 +95,7 @@ nonisolated enum GoProMotionReader {
         let images = GoProGravityReader.values(bytes, key: "IORI", components: 4, range: range, depth: 0)
         let downs = GoProGravityReader.values(bytes, key: "GRAV", components: 3, range: range, depth: 0)
         gravity += GoProGravityReader.samples(of: packet, gravity: downs, orientations: images)
+            .map { GoProGravityTimeline.Sample(time: $0.time, down: $0.down) }
         for (index, value) in cameras.enumerated() {
             guard let value, let camera = quaternion(value) else { continue }
             let image = images.count == cameras.count ? images[index].flatMap(quaternion) : nil

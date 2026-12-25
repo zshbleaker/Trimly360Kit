@@ -114,7 +114,7 @@ struct HorizonLevellingTests {
         }
         let timeline = GoProGravityTimeline(samples: samples)
         let first = try #require(timeline.viewToCamera(at: 0))
-        #expect(first == GoProGravityTimeline.levelledFrame(down: samples[0].down), "the first frame levels as one pose does")
+        #expect(first == GoProEACGeometry.levelledFrame(down: samples[0].down), "the first frame levels as one pose does")
         var previous: Vec3?
         for t in stride(from: 0.0, through: 4.0, by: 0.005) {
             let frame = try #require(timeline.viewToCamera(at: t))
@@ -134,7 +134,7 @@ struct HorizonLevellingTests {
         let timeline = GoProGravityTimeline(samples: samples)
         for sample in samples {
             let frame = try #require(timeline.viewToCamera(at: sample.time))
-            let pose = try #require(GoProGravityTimeline.levelledFrame(down: sample.down))
+            let pose = try #require(GoProEACGeometry.levelledFrame(down: sample.down))
             #expect(Approx.equal(frame.column(2), pose.column(2), tolerance: 1e-9))
         }
     }

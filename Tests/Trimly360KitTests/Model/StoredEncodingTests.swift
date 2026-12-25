@@ -25,7 +25,7 @@ struct StoredEncodingTests {
     }
 
     private static let goProTracks = [
-        SphericalProbe.VideoTrack(id: 1, width: 4096, height: 1344), SphericalProbe.VideoTrack(id: 6, width: 4096, height: 1344),
+        SphericalVideoTrack(id: 1, width: 4096, height: 1344), SphericalVideoTrack(id: 6, width: 4096, height: 1344),
     ]
     private static let levelledGoPro = SphericalLayout.goProEAC(
         GoProEACGeometry(trackWidth: 4096, trackHeight: 1344, startDown: Vec3(0, -0.6, 0.8)),

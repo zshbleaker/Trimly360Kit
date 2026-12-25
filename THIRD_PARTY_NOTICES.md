@@ -11,13 +11,12 @@ and `test/`, function by function or rule by rule:
 
 - `Probe/`: the decision of what a file is (`SphericalProbe.swift`, after `raw_360_detection.dart`).
 - `Formats/`: the Insta360 calibration strings (`Insta360Calibration.swift`),
-  the DJI camd box (`DJICamdBox.swift`), the spherical metadata
-  reader (`SphericalMetadata/SphericalVideoMetadataReader.swift`, after `spherical_probe.dart`) and the GoPro EAC
-  geometry (`GoProEACGeometry.swift`).
-- `Model/LensCalibration.swift` (`dual_fisheye_calibration.dart`).
-- `Geometry/`: the frames and conventions (`SphericalMath.swift`, `Mat3.swift`), the lens models and poses
-  (`LensProjection.swift`), levelling (`Leveling.swift`), blending (`LensBlend.swift`) and the source texture samplers
-  (`RawSamplers.swift`, after `raw_sampler.dart`).
+  the DJI camd box (`DJICamdBox.swift`) and the spherical metadata
+  reader (`SphericalMetadata/SphericalVideoMetadataReader.swift`, after `spherical_probe.dart`).
+- `Geometry/`: the frames and conventions (`SphericalMath.swift`, `Mat3.swift`), the lens calibration
+  (`Lens/LensCalibration.swift`, after `dual_fisheye_calibration.dart`), the lens models and poses
+  (`Lens/LensProjection.swift`), levelling (`Leveling.swift`), blending (`Lens/LensBlend.swift`), the source texture
+  samplers (`RawSamplers.swift`, after `raw_sampler.dart`) and the GoPro EAC geometry (`GoProEACGeometry.swift`).
 - `Rendering/SphericalKernel.swift`: the Metal kernels are the lens models, the blending and the samplers above, written
   once more for the GPU.
 - `Tests/`: the synthetic file builders (MP4, Insta360, DJI and GoPro, from `test/fixtures/`), the test pattern with
@@ -57,7 +56,7 @@ The Insta360 trailer reader and the protobuf reader, which were here in 2.0.0, a
 
 ## max2-reframe-resolve
 
-`Formats/GoProEACGeometry.swift`: the face table of the GoPro EAC tracks and the formulas that sample them are ported
+`Geometry/GoProEACGeometry.swift`: the face table of the GoPro EAC tracks and the formulas that sample them are ported
 from `proto/eac.py` of https://github.com/Sean-McConnachie/max2-reframe-resolve, through raw360-formats (Python there,
 Swift here, with pixel centres at half pixels), and written once more in Metal in `Rendering/SphericalKernel.swift`. The expected sample positions in its tests come from the same source.
 
@@ -87,7 +86,7 @@ SOFTWARE.
 
 ## OSVplat
 
-`Geometry/LensProjection.swift`, `djiLensRotation`: the pose of a DJI Osmo 360 lens from its yaw, pitch and roll is
+`Geometry/Lens/LensProjection.swift`, `djiLensRotation`: the pose of a DJI Osmo 360 lens from its yaw, pitch and roll is
 ported from `world_to_cam` in `scripts/osmo_fisheye.py` of https://github.com/pgodlews/OSVplat (without its final
 mirroring). The layout of the camd records read in `Formats/DJICamdBox.swift` follows its
 `docs/osmo360-telemetry.md` and `scripts/osv_meta.py`.
@@ -118,7 +117,7 @@ SOFTWARE.
 
 ## GyroView
 
-`Geometry/LensProjection.swift` (`lensPose`, `mirroredRoll`) and `Geometry/Leveling.swift` (`bodyFrame`,
+`Geometry/Lens/LensProjection.swift` (`lensPose`, `mirroredRoll`) and `Geometry/Leveling.swift` (`bodyFrame`,
 `downBodyFromAccelerometer`): the Insta360 lens pose convention, the forward direction of Insta360 Studio and the
 axes of the IMU follow what GyroView measured and documented (`docs/FORMAT.md`, `docs/adr/`) at
 https://github.com/bubo-squared/GyroView.

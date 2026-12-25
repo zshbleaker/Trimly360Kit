@@ -24,7 +24,7 @@ nonisolated struct PaintedVideo: Sendable, CustomTestStringConvertible {
     let testDescription: String
     /// The name and the tracks a camera would have given it.
     let pathExtension: String
-    let tracks: [SphericalProbe.VideoTrack]
+    let tracks: [SphericalVideoTrack]
     /// The size each track is written in.
     let width: Int
     let height: Int

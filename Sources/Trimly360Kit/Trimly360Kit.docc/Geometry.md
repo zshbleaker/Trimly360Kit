@@ -59,7 +59,7 @@ it. Use it to check a renderer; it is far too slow to draw frames.
 ```swift
 /// The source pixels in the middle of the picture when looking to `view`.
 func source(
-    of view: SphericalView, layout: SphericalLayout, tracks: [SphericalProbe.VideoTrack]
+    of view: SphericalView, layout: SphericalLayout, tracks: [SphericalVideoTrack]
 ) -> [SphericalSampler.Sample] {
     SphericalSampler(layout: layout, tracks: tracks)?.samples(for: view.direction) ?? []
 }

@@ -37,23 +37,6 @@ nonisolated enum SphericalKernelKind: String, CaseIterable, Hashable, Sendable {
     var functionName: String { rawValue }
 }
 
-/// What every output pixel of a render looks in: the viewport of a view, or
-/// the whole sphere.
-nonisolated enum SphericalOutputProjection: Hashable, Sendable {
-    /// `halfWidthScale` narrows the viewport's plane for a frame of another
-    /// aspect (`SphericalExportMode.viewportTangentScale`: a 9:16 reframe is
-    /// the centre of the 16:9 view). It belongs to the render, not to the
-    /// view, which is what a path stores.
-    case viewport(SphericalView, halfWidthScale: Double = 1)
-    case equirectangular
-
-    /// The viewport's mapping from pixels to rays; nil for the whole sphere.
-    var viewportProjection: ViewportProjection? {
-        guard case let .viewport(view, halfWidthScale) = self else { return nil }
-        return view.projection.scalingHalfWidth(by: halfWidthScale)
-    }
-}
-
 /// The constant part of a stitch: the layout's kernel and the arguments that
 /// do not depend on the view. Built once per composition, read per frame.
 nonisolated struct SphericalKernelParameters: Hashable, Sendable {
@@ -79,6 +62,14 @@ nonisolated struct SphericalKernelParameters: Hashable, Sendable {
     let sourceAngularDensity: Double
     /// The kernel's per-layout arguments after the output and the rotations.
     private let constants: [[KernelArgument]]
+
+    /// The source's pixels per radian at its densest — a fisheye lens at its
+    /// axis, a GoPro face at its centre, an equirectangular picture along
+    /// the equator — for textures `textureWidth` pixels wide.
+    func sourcePixelsPerRadian(textureWidth: Double) -> Double {
+        guard textureWidth.isFinite, textureWidth > 0 else { return 0 }
+        return sourceAngularDensity * textureWidth
+    }
 
     /// Model codes of the fisheye kernel.
     static func modelCode(_ model: LensModel) -> Double {
@@ -141,7 +132,7 @@ nonisolated struct SphericalKernelParameters: Hashable, Sendable {
         }
         let unmount = fixed.motionMount.transposed
         lensFromCamera = fixed.viewToInputs.map { $0 * unmount }
-        sourceAngularDensity = Self.sourceAngularDensity(of: layout, regions: fixed.regions)
+        sourceAngularDensity = layout.sourceAngularDensity(regions: fixed.regions)
     }
 
     /// The output arguments: a vector of width, height, −1 for an

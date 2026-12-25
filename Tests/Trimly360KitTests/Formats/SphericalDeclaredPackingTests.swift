@@ -40,7 +40,7 @@ struct SphericalDeclaredPackingTests {
 
     @Test("the probe gives a packed declared sphere no layout, even when its boxes say mono equirectangular")
     func probeRefusesPackedSphere() throws {
-        let tracks = [SphericalProbe.VideoTrack(id: 1, width: 4096, height: 2048)]
+        let tracks = [SphericalVideoTrack(id: 1, width: 4096, height: 2048)]
         let monoBoxes = MP4Fixture.file(MP4Fixture.moov([
             MP4Fixture.videoTrack([MP4Fixture.sv3dEquirectangular()], width: 4096, height: 2048, trackID: 1, handlerType: "vide"),
         ]))
@@ -59,7 +59,7 @@ struct SphericalDeclaredPackingTests {
 
     @Test("a request carries the packing: it decides the declared layout and the cache key")
     func requestCarriesPacking() throws {
-        let tracks = [SphericalProbe.VideoTrack(id: 1, width: 4096, height: 2048)]
+        let tracks = [SphericalVideoTrack(id: 1, width: 4096, height: 2048)]
         let mono = SphericalProbeRequest(pathExtension: "mp4", videoTracks: tracks, declaredProjection: .equirectangular)
         let packed = SphericalProbeRequest(
             pathExtension: "mp4", videoTracks: tracks, declaredProjection: .equirectangular, declaredViewPacking: .sideBySide

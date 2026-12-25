@@ -3,6 +3,20 @@
 All notable changes to this package are described here. It follows
 [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+What the same file gives now:
+
+- Probe results (layout, calibration, camera body): unchanged.
+- Telemetry (samples, clock origin, axes, fusion): unchanged.
+- Default colour and frame timing: unchanged.
+
+### Breaking changes
+
+- `SphericalProbe.VideoTrack` is now `SphericalVideoTrack`, with the same members
+  and the same encoded form: rename it where you write it.
+- `SphericalProbe` is no longer public. The track type was all a caller could use of it.
+
 ## [2.0.1] - 2026-12-25
 
 What the same file gives now:

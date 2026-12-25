@@ -6,7 +6,8 @@
 //  what levels each frame of a GoPro recording. Telemetry, not layout: it is
 //  read with the attitude, on demand (`GoProMotionReader` →
 //  `SphericalMotionData.gravity`); the layout keeps the first sample only
-//  (`GoProEACGeometry.startDown`).
+//  (`GoProEACGeometry.startDown`). How one pose is levelled by its gravity is
+//  the maths of the EAC frame (`GoProEACGeometry.levelledFrame(down:)`).
 //
 import Foundation
 
@@ -74,9 +75,9 @@ public nonisolated struct GoProGravityTimeline: Hashable, Sendable {
         hasher.combine(isTruncated)
     }
 
-    /// The headings of `samples`, starting where `levelledFrame(down:)` faces.
+    /// The headings of `samples`, starting where `GoProEACGeometry.levelledFrame(down:)` faces.
     private static func headings(of samples: [Sample]) -> HorizonHeadings? {
-        guard let first = samples.first, let start = levelledFrame(down: first.down) else { return nil }
+        guard let first = samples.first, let start = GoProEACGeometry.levelledFrame(down: first.down) else { return nil }
         return HorizonHeadings(
             times: samples.map(\.time), downs: samples.map(\.down), forwardAxis: Vec3(0, 0, 1), start: start.column(2)
         )
@@ -122,32 +123,7 @@ public nonisolated struct GoProGravityTimeline: Hashable, Sendable {
     public func viewToCamera(at seconds: Double) -> Mat3? {
         guard let down = down(at: seconds) else { return nil }
         guard let first = samples.first, seconds > first.time,
-              let forward = headings?.forward(at: seconds, down: down) else { return Self.levelledFrame(down: down) }
-        return Self.frame(down: down, forward: forward)
-    }
-
-    /// Put yaw around gravity, not the camera's tilted vertical axis. Keep
-    /// the camera's front projected onto the horizon; this levels pitch/roll
-    /// without locking heading. EAC's y is up, so this frame has determinant -1.
-    /// `down` is a unit vector in the face-table frame. The levelling of one
-    /// pose: the layout's first frame, the timeline's first frame, and every
-    /// frame of it whose front is well off vertical (`HorizonHeadings`).
-    static func levelledFrame(down: Vec3) -> Mat3? {
-        func level(_ axis: Vec3) -> Vec3? {
-            SphericalMath.normalized(axis - down * (axis * down).sum())
-        }
-        guard let forward = level(Vec3(0, 0, 1)) ?? level(Vec3(1, 0, 0)) else { return nil }
-        return frame(down: down, forward: forward)
-    }
-
-    /// The EAC view frame (y up, determinant −1) with down `down` and forward
-    /// `forward`, both unit and perpendicular.
-    private static func frame(down: Vec3, forward: Vec3) -> Mat3 {
-        let right = Vec3(
-            forward.y * down.z - forward.z * down.y,
-            forward.z * down.x - forward.x * down.z,
-            forward.x * down.y - forward.y * down.x
-        )
-        return Mat3(columns: right, down, forward)
+              let forward = headings?.forward(at: seconds, down: down) else { return GoProEACGeometry.levelledFrame(down: down) }
+        return GoProEACGeometry.frame(down: down, forward: forward)
     }
 }

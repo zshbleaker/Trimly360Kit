@@ -14,7 +14,7 @@ import Testing
 
 @Suite("Spherical inspection")
 struct SphericalInspectionTests {
-    private typealias Track = SphericalProbe.VideoTrack
+    private typealias Track = SphericalVideoTrack
     private typealias Reads = [Range<Int64>]
 
     private static let squares = [Track(id: 1, width: 3840, height: 3840), Track(id: 2, width: 3840, height: 3840)]
@@ -167,7 +167,7 @@ struct SphericalInspectionTests {
     func djiReads() throws {
         let data = DJIOSVStub.osvFile()
         let camd = try Self.reads(data) { _ = try DJICamdBox.read($0) }
-        let start = try Self.reads(data) { _ = try DJIMotionReader.startDown($0) }
+        let start = try Self.reads(data) { _ = try DJIAttitude.startDown($0) }
         #expect(!camd.isEmpty && !start.isEmpty)
         let fits = SphericalProbeRequest(pathExtension: "osv", videoTracks: Self.squares)
         #expect(try Self.reads(data) { _ = try fits.inspect(reading: $0) } == camd + start)

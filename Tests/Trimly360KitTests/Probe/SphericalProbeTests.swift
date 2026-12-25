@@ -20,7 +20,7 @@ struct SphericalProbeTests {
     private func probe(
         _ data: Data,
         extension ext: String,
-        tracks: [SphericalProbe.VideoTrack],
+        tracks: [SphericalVideoTrack],
         declaredProjection: DeclaredProjection? = nil
     ) throws -> (SphericalLayout?, RecordingByteSource) {
         let source = RecordingByteSource(data)
@@ -29,7 +29,7 @@ struct SphericalProbeTests {
         return (layout, source)
     }
 
-    private let twoSquareTracks = [SphericalProbe.VideoTrack(id: 1, width: 3840, height: 3840), SphericalProbe.VideoTrack(id: 2, width: 3840, height: 3840)]
+    private let twoSquareTracks = [SphericalVideoTrack(id: 1, width: 3840, height: 3840), SphericalVideoTrack(id: 2, width: 3840, height: 3840)]
 
     @Test("the raw extensions name the camera, case aside; proxies and stitched photos do not")
     func extensions() {
@@ -82,7 +82,7 @@ struct SphericalProbeTests {
 
     @Test("an X3 side-by-side video: one track of two squares, the V3 calibration, levelled by the IMU")
     func x3SideBySide() throws {
-        let tracks = [SphericalProbe.VideoTrack(id: 1, width: 5760, height: 2880)]
+        let tracks = [SphericalVideoTrack(id: 1, width: 5760, height: 2880)]
         let layout = try probe(Insta360Stub.x3Video(), extension: "insv", tracks: tracks).0
         guard case let .dualFisheye(source, calibration)? = layout else { Issue.record("expected dual fisheye"); return }
         #expect(source == .sideBySide(trackID: 1))
@@ -96,9 +96,9 @@ struct SphericalProbeTests {
     @Test("an Insta360 file whose tracks fit neither layout gives nothing")
     func insta360Misfit() throws {
         // One square track: a member of a split pair, whose other lens is in another file
-        #expect(try probe(Insta360Stub.x5Video(), extension: "insv", tracks: [SphericalProbe.VideoTrack(id: 1, width: 3840, height: 3840)]).0 == nil)
+        #expect(try probe(Insta360Stub.x5Video(), extension: "insv", tracks: [SphericalVideoTrack(id: 1, width: 3840, height: 3840)]).0 == nil)
         // Two tracks of different sizes
-        let odd = [SphericalProbe.VideoTrack(id: 1, width: 3840, height: 3840), SphericalProbe.VideoTrack(id: 2, width: 1920, height: 1080)]
+        let odd = [SphericalVideoTrack(id: 1, width: 3840, height: 3840), SphericalVideoTrack(id: 2, width: 1920, height: 1080)]
         #expect(try probe(Insta360Stub.x5Video(), extension: "insv", tracks: odd).0 == nil)
     }
 
@@ -127,7 +127,7 @@ struct SphericalProbeTests {
 
     @Test("a GoPro MAX file: the first two video tracks, the EAC geometry and an upright view")
     func goPro() throws {
-        let tracks = [SphericalProbe.VideoTrack(id: 1, width: 4096, height: 1344), SphericalProbe.VideoTrack(id: 6, width: 4096, height: 1344)]
+        let tracks = [SphericalVideoTrack(id: 1, width: 4096, height: 1344), SphericalVideoTrack(id: 6, width: 4096, height: 1344)]
         let (layout, source) = try probe(GoProStub.file(), extension: "360", tracks: tracks)
         guard case let .goProEAC(geometry, faceTracks)? = layout else { Issue.record("expected EAC"); return }
         #expect(geometry == GoProEACGeometry(trackWidth: 4096, trackHeight: 1344))
@@ -137,13 +137,13 @@ struct SphericalProbeTests {
         #expect(layout?.lensTrackIDs == [1, 6])
         #expect(layout?.cameraName == "GoPro MAX")
 
-        let max2 = [SphericalProbe.VideoTrack(id: 1, width: 5952, height: 1920), SphericalProbe.VideoTrack(id: 6, width: 5952, height: 1920)]
+        let max2 = [SphericalVideoTrack(id: 1, width: 5952, height: 1920), SphericalVideoTrack(id: 6, width: 5952, height: 1920)]
         guard case let .goProEAC(geometry2, _)? = try probe(GoProStub.file(width: 5952, height: 1920, bitDepth: 10), extension: "360", tracks: max2).0 else {
             Issue.record("expected EAC"); return
         }
         #expect(geometry2.face == 1920 && geometry2.viewToCamera == Mat3([1, 0, 0, 0, -1, 0, 0, 0, 1]))
 
-        let misfit = [SphericalProbe.VideoTrack(id: 1, width: 4096, height: 1344), SphericalProbe.VideoTrack(id: 6, width: 4160, height: 1344)]
+        let misfit = [SphericalVideoTrack(id: 1, width: 4096, height: 1344), SphericalVideoTrack(id: 6, width: 4160, height: 1344)]
         #expect(try probe(GoProStub.file(secondWidth: 4160), extension: "360", tracks: misfit).0 == nil)
         #expect(try probe(GoProStub.file(), extension: "360", tracks: [tracks[0]]).0 == nil)
     }
@@ -153,7 +153,7 @@ struct SphericalProbeTests {
     @Test("an MP4 with sv3d equi is an equirectangular layout; a flat MP4 is nothing")
     func stitched() throws {
         let track = MP4Fixture.videoTrack([MP4Fixture.st3d(stereoMode: 0), MP4Fixture.sv3dEquirectangular()], width: 7680, height: 3840, trackID: 1, handlerType: "vide")
-        let tracks = [SphericalProbe.VideoTrack(id: 1, width: 7680, height: 3840)]
+        let tracks = [SphericalVideoTrack(id: 1, width: 7680, height: 3840)]
         let (layout, source) = try probe(MP4Fixture.file(MP4Fixture.moov([track]), moovAtEnd: true), extension: "mp4", tracks: tracks)
         #expect(layout == .equirectangular(.full))
         #expect(layout?.lensTrackIDs == [])
@@ -173,7 +173,7 @@ struct SphericalProbeTests {
 
     @Test("stereo files, cube maps and meshes are left alone")
     func unsupportedStitched() throws {
-        let tracks = [SphericalProbe.VideoTrack(id: 1, width: 3840, height: 3840)]
+        let tracks = [SphericalVideoTrack(id: 1, width: 3840, height: 3840)]
         let stereo = MP4Fixture.videoTrack([MP4Fixture.st3d(stereoMode: 1), MP4Fixture.sv3dEquirectangular()], width: 3840, height: 3840, trackID: 1, handlerType: "vide")
         #expect(try probe(MP4Fixture.file(MP4Fixture.moov([stereo])), extension: "mp4", tracks: tracks).0 == nil)
         let mesh = MP4Fixture.videoTrack([MP4Fixture.sv3dProjection(MP4Fixture.mshp())], width: 3840, height: 3840, trackID: 1, handlerType: "vide")
@@ -183,7 +183,7 @@ struct SphericalProbeTests {
     @Test("a projection the format description declares stands in for the boxes")
     func declaredProjection() throws {
         let flat = MP4Fixture.file(MP4Fixture.moov([MP4Fixture.videoTrack([], width: 4096, height: 2048, trackID: 1, handlerType: "vide")]))
-        let tracks = [SphericalProbe.VideoTrack(id: 1, width: 4096, height: 2048)]
+        let tracks = [SphericalVideoTrack(id: 1, width: 4096, height: 2048)]
         #expect(try probe(flat, extension: "mov", tracks: tracks, declaredProjection: .equirectangular).0 == .equirectangular(.full))
         #expect(try probe(flat, extension: "mov", tracks: tracks, declaredProjection: .halfEquirectangular).0
                 == .equirectangular(EquirectBounds(declaredTop: 0, bottom: 0, left: 0.25, right: 0.25)))
@@ -200,7 +200,7 @@ struct SphericalProbeTests {
         let x5 = try #require(probe(Insta360Stub.x5Video(), extension: "insv", tracks: twoSquareTracks).0)
         let dji = try #require(probe(DJIOSVStub.osvFile(), extension: "osv", tracks: twoSquareTracks).0)
         let gopro = try #require(probe(GoProStub.file(), extension: "360",
-            tracks: [SphericalProbe.VideoTrack(id: 1, width: 4096, height: 1344), SphericalProbe.VideoTrack(id: 6, width: 4096, height: 1344)]).0)
+            tracks: [SphericalVideoTrack(id: 1, width: 4096, height: 1344), SphericalVideoTrack(id: 6, width: 4096, height: 1344)]).0)
         for layout in [x5, dji, gopro, SphericalLayout.equirectangular(EquirectBounds(declaredTop: 0.1, bottom: 0, left: 0.25, right: 0.25))] {
             let data = try JSONEncoder().encode(layout)
             let decoded = try JSONDecoder().decode(SphericalLayout.self, from: data)

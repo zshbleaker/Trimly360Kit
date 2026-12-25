@@ -13,7 +13,7 @@ import Testing
 @testable import Trimly360Kit
 
 struct SphericalVideoTests {
-    private typealias Track = SphericalProbe.VideoTrack
+    private typealias Track = SphericalVideoTrack
     private typealias M = MP4Fixture
 
     private static func open(_ data: Data, _ pathExtension: String) async throws -> SphericalInspection {

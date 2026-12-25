@@ -19,8 +19,8 @@ struct SphericalLayoutLevelingTests {
     // MARK: - GoPro
 
     private let tracks = [
-        SphericalProbe.VideoTrack(id: 1, width: 4096, height: 1344),
-        SphericalProbe.VideoTrack(id: 6, width: 4096, height: 1344),
+        SphericalVideoTrack(id: 1, width: 4096, height: 1344),
+        SphericalVideoTrack(id: 6, width: 4096, height: 1344),
     ]
 
     @Test("a tilted recording pans about gravity, keeping elevation at every yaw",

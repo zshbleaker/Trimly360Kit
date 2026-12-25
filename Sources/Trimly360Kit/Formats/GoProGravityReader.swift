@@ -3,8 +3,8 @@
 //  Trimly360Kit
 //
 //  GoPro GPMF GRAV telemetry: the probe's first levelling of a recording (one
-//  packet), and the per-packet decoding the motion reader shares when it reads
-//  the whole gravity timeline with the attitude in one pass. Pure, bounded reads
+//  packet), and the per-packet decoding `GoProMotionReader` shares when it
+//  reads the whole gravity timeline with the attitude in one pass. Pure, bounded reads
 //  through the same byte source as the other probes.
 //  Format: https://github.com/gopro/gpmf-parser/blob/main/docs/README.md
 //
@@ -39,9 +39,11 @@ nonisolated enum GoProGravityReader {
                 gravity: values(bytes, key: "GRAV", components: 3, range: range, depth: 0),
                 orientations: values(bytes, key: "IORI", components: 4, range: range, depth: 0)
             )
-            // Through the timeline's own normalization and lookup, so the
-            // first frame levels bit for bit as the read telemetry does.
-            if let down = GoProGravityTimeline(samples: samples).down(at: 0) { return down }
+            // The first usable sample, normalized once more: what the gravity
+            // timeline holds for it (`GoProGravityTimeline`), so the first
+            // frame levels bit for bit as the read telemetry does.
+            if let first = samples.first(where: { $0.time.isFinite }),
+               let down = SphericalMath.normalized(first.down) { return down }
         }
         return nil
     }
@@ -52,10 +54,10 @@ nonisolated enum GoProGravityReader {
     /// `orientations` are the packet's GRAV and IORI (`values`).
     static func samples(
         of packet: MP4SampleTable.Sample, gravity: [[Double]?], orientations: [[Double]?]
-    ) -> [GoProGravityTimeline.Sample] {
+    ) -> [(time: Double, down: Vec3)] {
         let downs = vectors(gravity: gravity, orientations: orientations)
         return downs.enumerated().compactMap { index, down in
-            down.map { .init(time: packet.time + packet.duration * Double(index) / Double(downs.count), down: $0) }
+            down.map { (time: packet.time + packet.duration * Double(index) / Double(downs.count), down: $0) }
         }
     }
 

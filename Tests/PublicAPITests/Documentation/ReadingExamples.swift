@@ -55,7 +55,7 @@ func layout(
 
 /// The source pixels in the middle of the picture when looking to `view`.
 func source(
-    of view: SphericalView, layout: SphericalLayout, tracks: [SphericalProbe.VideoTrack]
+    of view: SphericalView, layout: SphericalLayout, tracks: [SphericalVideoTrack]
 ) -> [SphericalSampler.Sample] {
     SphericalSampler(layout: layout, tracks: tracks)?.samples(for: view.direction) ?? []
 }
@@ -155,7 +155,7 @@ struct ReadingExampleTests {
     }
 
     @Test func theDirectionIsTheViewFrames() throws {
-        let tracks = [SphericalProbe.VideoTrack(id: 1, width: 3840, height: 1920)]
+        let tracks = [SphericalVideoTrack(id: 1, width: 3840, height: 1920)]
         let full = SphericalLayout.equirectangular(.full)
         let ahead = try #require(source(of: .front, layout: full, tracks: tracks).first)
         #expect(abs(ahead.x - 1920) < 1e-9 && abs(ahead.y - 960) < 1e-9)

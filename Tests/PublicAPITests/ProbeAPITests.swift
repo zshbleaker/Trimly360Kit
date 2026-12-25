@@ -23,7 +23,7 @@ private nonisolated final class CameraStore: SphericalCameraCalibrationStore {
 }
 
 struct ProbeAPITests {
-    private let picture = [SphericalProbe.VideoTrack(id: 1, width: 3840, height: 1920)]
+    private let picture = [SphericalVideoTrack(id: 1, width: 3840, height: 1920)]
     private let nothing = MediaDataSource(Data())
 
     /// Every outcome a caller has to tell apart, without a default case.
@@ -97,7 +97,7 @@ struct ProbeAPITests {
     }
 
     @Test func lensesOfANominalCamera() throws {
-        let tracks = [SphericalProbe.VideoTrack(id: 1, width: 3840, height: 3840), .init(id: 2, width: 3840, height: 3840)]
+        let tracks = [SphericalVideoTrack(id: 1, width: 3840, height: 3840), .init(id: 2, width: 3840, height: 3840)]
         let store = CameraStore()
         let inspection = try SphericalProbeRequest(pathExtension: "insv", videoTracks: tracks).inspect(reading: nothing, cameras: store)
         #expect(store.asked.isEmpty)
@@ -141,7 +141,7 @@ struct ProbeAPITests {
     /// A renderer's own look direction, the layout's rotation, and the reference
     /// sampler agree about the middle of the picture.
     @Test func aDirectionInTheSource() throws {
-        let tracks = [SphericalProbe.VideoTrack(id: 1, width: 4096, height: 1344), .init(id: 6, width: 4096, height: 1344)]
+        let tracks = [SphericalVideoTrack(id: 1, width: 4096, height: 1344), .init(id: 6, width: 4096, height: 1344)]
         let inspection = try SphericalProbeRequest(pathExtension: "360", videoTracks: tracks).inspect(reading: nothing)
         #expect(describe(inspection) == "faces of 1344 in 1 and 6")
         let layout = try #require(inspection.layout)

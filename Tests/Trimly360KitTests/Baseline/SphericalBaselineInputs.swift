@@ -31,7 +31,7 @@ nonisolated struct SphericalBaselineInput: Sendable {
 
     // MARK: - Requests
 
-    private static func square(_ ids: [Int32]) -> [SphericalProbe.VideoTrack] {
+    private static func square(_ ids: [Int32]) -> [SphericalVideoTrack] {
         ids.map { .init(id: $0, width: 3840, height: 3840) }
     }
 

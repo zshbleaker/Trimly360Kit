@@ -65,7 +65,7 @@ nonisolated enum ReferenceStitcher {
             declared = (geometry.trackWidth, geometry.trackHeight)
         }
         let sizes = textures.map { declared ?? (width: $0.width, height: $0.height) }
-        let tracks = zip(ids, sizes).map { SphericalProbe.VideoTrack(id: $0, width: $1.width, height: $1.height) }
+        let tracks = zip(ids, sizes).map { SphericalVideoTrack(id: $0, width: $1.width, height: $1.height) }
         var output = [UInt8](repeating: 0, count: width * height * 4)
         guard ids.count == textures.count, let sampler = SphericalSampler(layout: layout, tracks: tracks) else {
             Issue.record("\(textures.count) textures of tracks \(tracks) do not fit the layout")

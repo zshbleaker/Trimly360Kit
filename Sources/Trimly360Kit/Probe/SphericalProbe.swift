@@ -3,7 +3,7 @@
 //  Trimly360Kit
 //
 //  The rules that turn what a container holds into the `SphericalLayout` it is
-//  stitched with, as pure functions, and the track facts they are asked with.
+//  stitched with, as pure functions of what was read and of the video tracks.
 //  The reads and their order are `SphericalProbeRequest.inspect`'s.
 //
 //  Rules, after raw360-formats `raw_360_detection.dart` and its format docs
@@ -13,7 +13,7 @@
 //    square tracks are one lens each; one track of two squares side by side
 //    is the X3 layout. Without a trailer the nominal X3 stands in.
 //  - `.osv`: the camd box, slots 1 / 2 = streams 0 / 1; else the nominal Osmo 360.
-//    The first djmd frame's attitude levels it once (`DJIMotionReader.startDown`).
+//    The first djmd frame's attitude levels it once (`DJIAttitude.startDown`).
 //  - `.360`: the first two video tracks of equal size that fit the EAC layout.
 //  - Anything else: a projection the format description declares (mono only:
 //    a frame-packed stereo one is no layout), else the `sv3d` / V1 boxes —
@@ -26,9 +26,8 @@
 import CoreMedia
 import Foundation
 
-/// The facts of a video track a 360° probe is asked with
-/// (``SphericalProbe/VideoTrack``).
-public nonisolated enum SphericalProbe {
+/// The rules of a probe: a layout from the facts of each camera's files.
+nonisolated enum SphericalProbe {
     /// What the declaration of the format description alone says about a
     /// stitched file: nothing (the boxes decide), a layout, or a stereo
     /// picture, which is not unwrapped.
@@ -52,46 +51,13 @@ public nonisolated enum SphericalProbe {
         return viewPacking == nil ? .layout(layout) : .unsupportedStereo
     }
 
-    /// One video track of a file.
-    public nonisolated struct VideoTrack: Codable, Hashable, Sendable {
-        /// The track's persistent id in the container (`track_ID`), the same as
-        /// `AVAssetTrack.trackID`. It is not an index: a GoPro numbers its two
-        /// video tracks 1 and 6.
-        public let id: CMPersistentTrackID
-        /// The coded width in pixels, before any display rotation. Zero when
-        /// it is not known.
-        public let width: Int
-        /// The coded height in pixels, before any display rotation. Zero when
-        /// it is not known.
-        public let height: Int
-
-        /// A track as a demuxer reports it.
-        ///
-        /// - Parameters:
-        ///   - id: The track id in the container, positive and unique in the file.
-        ///   - width: The coded width in pixels.
-        ///   - height: The coded height in pixels.
-        public init(id: CMPersistentTrackID, width: Int, height: Int) {
-            self.id = id
-            self.width = width
-            self.height = height
-        }
-
-        var isSquare: Bool { width > 0 && width == height }
-
-        /// Two squares side by side, within 1 percent.
-        var isSideBySide: Bool {
-            width > 0 && height > 0 && abs(Double(width) / Double(height) / 2 - 1) <= 0.01
-        }
-    }
-
     // MARK: - Insta360
 
     /// Two equal square tracks are one lens each, the order by the trailer's
     /// fields 80 / 131; one side-by-side track is the X3 layout. Without a
     /// field that says, two tracks are taken as every X4 and X5 file seen has
     /// them: lens 1 in track 0 (field 80 = 2 has never been seen). Without a calibration string the nominal X3 stands in, marked so.
-    static func insta360Layout(trailer: Insta360Trailer?, videoTracks: [VideoTrack]) -> SphericalLayout? {
+    static func insta360Layout(trailer: Insta360Trailer?, videoTracks: [SphericalVideoTrack]) -> SphericalLayout? {
         let source: DualFisheyeSource
         let lensSide: Int
         if videoTracks.count >= 2, videoTracks[0].isSquare, videoTracks[1].width == videoTracks[0].width, videoTracks[1].height == videoTracks[0].height {
@@ -119,7 +85,7 @@ public nonisolated enum SphericalProbe {
     /// its camera, a file without one borrows it by serial, with its own window
     /// and gravity — never another recording's.
     static func insta360Layout(
-        trailer: Insta360Trailer?, videoTracks: [VideoTrack], cameras: (any SphericalCameraCalibrationStore)?
+        trailer: Insta360Trailer?, videoTracks: [SphericalVideoTrack], cameras: (any SphericalCameraCalibrationStore)?
     ) -> SphericalLayout? {
         let detected = insta360Layout(trailer: trailer, videoTracks: videoTracks)
         guard let cameras, let trailer, let serial = trailer.serial, !serial.isEmpty,
@@ -155,9 +121,9 @@ public nonisolated enum SphericalProbe {
     /// Two equal square tracks: stream 0 is lens 0 (rear), stream 1 lens 1
     /// (front), as the camd slots 1 and 2 are. Without a camd box the nominal
     /// Osmo 360 stands in. `startDown`, gravity in the IMU frame at the start
-    /// of the recording (`DJIMotionReader.startDown`), levels the picture once
+    /// of the recording (`DJIAttitude.startDown`), levels the picture once
     /// as an Insta360's mean gravity does; without it the camera is upright.
-    static func djiLayout(calibration: DJIOSVCalibration?, videoTracks: [VideoTrack], startDown: Vec3? = nil) -> SphericalLayout? {
+    static func djiLayout(calibration: DJIOSVCalibration?, videoTracks: [SphericalVideoTrack], startDown: Vec3? = nil) -> SphericalLayout? {
         guard videoTracks.count >= 2, videoTracks[0].isSquare,
               videoTracks[1].width == videoTracks[0].width, videoTracks[1].height == videoTracks[0].height else { return nil }
         var lensCalibration = calibration?.calibration ?? DJICamdBox.nominalOsmo360()
@@ -173,7 +139,7 @@ public nonisolated enum SphericalProbe {
     /// The first two video tracks give the EAC geometry; the gravity at the
     /// start of the recording levels its yaw axis (each later frame is
     /// levelled by its own gravity once the telemetry is read).
-    static func goProLayout(videoTracks: [VideoTrack], startDown: Vec3? = nil) -> SphericalLayout? {
+    static func goProLayout(videoTracks: [SphericalVideoTrack], startDown: Vec3? = nil) -> SphericalLayout? {
         guard videoTracks.count >= 2,
               var geometry = GoProEACGeometry.geometry(trackSizes: videoTracks.prefix(2).map { (width: $0.width, height: $0.height) }) else { return nil }
         geometry.startDown = startDown

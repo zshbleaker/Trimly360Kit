@@ -9,10 +9,10 @@
 //  (W − 3H) / 2 columns of overlap that blend into each other. The first
 //  track holds the left, front and right faces, the second the bottom, back
 //  and top ones. No calibration: the geometry comes from the size of the
-//  tracks. The face table and the sampling formulas are ported from
-//  max2-reframe-resolve `proto/eac.py` (MIT, Copyright (c) 2026 Sean
-//  McConnachie) through raw360-formats `lib/src/gopro_eac.dart` (MIT).
-//  See THIRD_PARTY_NOTICES.md.
+//  tracks, and one direction of gravity levels its frame. The face table and
+//  the sampling formulas are ported from max2-reframe-resolve `proto/eac.py`
+//  (MIT, Copyright (c) 2026 Sean McConnachie) through raw360-formats
+//  `lib/src/gopro_eac.dart` (MIT). See THIRD_PARTY_NOTICES.md.
 //
 
 import Foundation
@@ -128,7 +128,32 @@ public nonisolated struct GoProEACGeometry: Codable, Hashable, Sendable {
     /// (``GoProGravityTimeline/viewToCamera(at:)``), which at time zero is this
     /// same matrix.
     public var viewToCamera: Mat3 {
-        startDown.flatMap(GoProGravityTimeline.levelledFrame(down:)) ?? Self.nominalViewToCamera
+        startDown.flatMap(Self.levelledFrame(down:)) ?? Self.nominalViewToCamera
+    }
+
+    /// Put yaw around gravity, not the camera's tilted vertical axis. Keep
+    /// the camera's front projected onto the horizon; this levels pitch/roll
+    /// without locking heading. EAC's y is up, so this frame has determinant -1.
+    /// `down` is a unit vector in the face-table frame. The levelling of one
+    /// pose: the layout's first frame, the timeline's first frame, and every
+    /// frame of it whose front is well off vertical (`HorizonHeadings`).
+    static func levelledFrame(down: Vec3) -> Mat3? {
+        func level(_ axis: Vec3) -> Vec3? {
+            SphericalMath.normalized(axis - down * (axis * down).sum())
+        }
+        guard let forward = level(Vec3(0, 0, 1)) ?? level(Vec3(1, 0, 0)) else { return nil }
+        return frame(down: down, forward: forward)
+    }
+
+    /// The EAC view frame (y up, determinant −1) with down `down` and forward
+    /// `forward`, both unit and perpendicular.
+    static func frame(down: Vec3, forward: Vec3) -> Mat3 {
+        let right = Vec3(
+            forward.y * down.z - forward.z * down.y,
+            forward.z * down.x - forward.x * down.z,
+            forward.x * down.y - forward.y * down.x
+        )
+        return Mat3(columns: right, down, forward)
     }
 
     /// A face of the EAC layout: the track that holds it (`texture`), its

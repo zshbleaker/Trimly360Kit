@@ -41,7 +41,7 @@ public nonisolated struct SphericalProbeRequest: Codable, Hashable, Sendable {
     public internal(set) var pathExtension: String
     /// Every video track in the order of the container, disabled ones
     /// included: DJI disables its second lens track.
-    public internal(set) var videoTracks: [SphericalProbe.VideoTrack]
+    public internal(set) var videoTracks: [SphericalVideoTrack]
     /// The projection the first video track's format description declares; nil
     /// when it declares none.
     public internal(set) var declaredProjection: DeclaredProjection?
@@ -66,7 +66,7 @@ public nonisolated struct SphericalProbeRequest: Codable, Hashable, Sendable {
     ///     picture is packed; nil for mono.
     public init(
         pathExtension: String = "",
-        videoTracks: [SphericalProbe.VideoTrack],
+        videoTracks: [SphericalVideoTrack],
         declaredProjection: DeclaredProjection? = nil,
         declaredViewPacking: DeclaredViewPacking? = nil
     ) {
@@ -122,7 +122,7 @@ public nonisolated struct SphericalProbeRequest: Codable, Hashable, Sendable {
             // The first djmd frame's attitude only: the layout's static
             // levelling, as a GoPro's first GRAV is.
             return raw(SphericalProbe.djiLayout(
-                calibration: calibration, videoTracks: videoTracks, startDown: try DJIMotionReader.startDown(source)
+                calibration: calibration, videoTracks: videoTracks, startDown: try DJIAttitude.startDown(source)
             ))
         case .goPro:
             guard SphericalProbe.goProLayout(videoTracks: videoTracks) != nil else { return raw(nil) }

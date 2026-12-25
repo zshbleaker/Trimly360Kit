@@ -14,7 +14,7 @@ import Testing
 
 @Suite("Spherical sampler")
 struct SphericalSamplerTests {
-    private typealias Track = SphericalProbe.VideoTrack
+    private typealias Track = SphericalVideoTrack
 
     private func x3() throws -> LensCalibration {
         var calibration = try #require(Insta360Calibration.parseV3(Insta360Stub.x3OffsetV3))

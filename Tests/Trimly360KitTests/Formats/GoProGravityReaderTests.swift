@@ -56,12 +56,12 @@ struct GoProGravityReaderTests {
         _ = try GoProGravityReader.startDown(short)
         // Headers are found a window at a time, so a longer table may cost a read or two more; never one per packet.
         #expect(start.reads.count <= short.reads.count + 4 && start.reads.count < 20, "one packet, however long the recording")
-        #expect(GoProGravityTimeline.levelledFrame(down: down) == timeline.viewToCamera(at: 0), "the first frame levels exactly as the telemetry does")
+        #expect(GoProEACGeometry.levelledFrame(down: down) == timeline.viewToCamera(at: 0), "the first frame levels exactly as the telemetry does")
     }
 
     @Test("a layout keeps the start levelling only, and levels by it")
     func startOnlyProbe() throws {
-        let tracks = [SphericalProbe.VideoTrack(id: 1, width: 4096, height: 1344), SphericalProbe.VideoTrack(id: 6, width: 4096, height: 1344)]
+        let tracks = [SphericalVideoTrack(id: 1, width: 4096, height: 1344), SphericalVideoTrack(id: 6, width: 4096, height: 1344)]
         let bytes = GoProStub.fileWithGravity(packetCount: 300)
         let request = SphericalProbeRequest(pathExtension: "360", videoTracks: tracks)
         let layout = try #require(try request.inspect(reading: MediaDataSource(bytes)).layout)
@@ -98,8 +98,8 @@ struct GoProGravityReaderTests {
     @Test("the track layout is still usable if the moov is too large for start levelling")
     func oversizedMoovDoesNotHideLayout() throws {
         let tracks = [
-            SphericalProbe.VideoTrack(id: 1, width: 4096, height: 1344),
-            SphericalProbe.VideoTrack(id: 6, width: 4096, height: 1344),
+            SphericalVideoTrack(id: 1, width: 4096, height: 1344),
+            SphericalVideoTrack(id: 6, width: 4096, height: 1344),
         ]
         let moov = MP4Fixture.moov([MP4Fixture.paddedMetadataTrack("gpmd", bulk: MP4SampleTable.maxTrackLength, trackID: 1)])
         let layout = try SphericalProbeRequest(pathExtension: "360", videoTracks: tracks)

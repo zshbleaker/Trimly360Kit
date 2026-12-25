@@ -42,6 +42,7 @@ func frontThumbnail(of url: URL) async throws -> CGImage? {
 - ``SphericalVideo``
 - ``SphericalAssetProbe``
 - ``SphericalProbeRequest``
+- ``SphericalVideoTrack``
 - ``SphericalInspection``
 - ``SphericalProbeOutcome``
 - ``SphericalCameraCalibrationStore``

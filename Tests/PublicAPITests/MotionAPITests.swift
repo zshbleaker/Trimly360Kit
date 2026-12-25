@@ -13,7 +13,7 @@ import Trimly360Kit
 
 struct MotionAPITests {
     private func goProLayout() throws -> SphericalLayout {
-        let tracks = [SphericalProbe.VideoTrack(id: 1, width: 4096, height: 1344), .init(id: 6, width: 4096, height: 1344)]
+        let tracks = [SphericalVideoTrack(id: 1, width: 4096, height: 1344), .init(id: 6, width: 4096, height: 1344)]
         return try #require(try SphericalProbeRequest(pathExtension: "360", videoTracks: tracks).inspect(reading: MediaDataSource(Data())).layout)
     }
 

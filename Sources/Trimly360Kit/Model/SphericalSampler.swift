@@ -49,13 +49,13 @@ public nonisolated struct SphericalSampler: Sendable {
     /// a pair of lenses in two tracks is two equal squares, side by side in
     /// one it is twice as wide as high, and the faces of a GoPro have the size
     /// their geometry was made from.
-    public init?(layout: SphericalLayout, tracks: [SphericalProbe.VideoTrack]) {
-        func track(_ id: CMPersistentTrackID) -> SphericalProbe.VideoTrack? {
+    public init?(layout: SphericalLayout, tracks: [SphericalVideoTrack]) {
+        func track(_ id: CMPersistentTrackID) -> SphericalVideoTrack? {
             tracks.first { $0.id == id }
         }
         switch layout {
         case let .dualFisheye(source, calibration):
-            let used: [SphericalProbe.VideoTrack]
+            let used: [SphericalVideoTrack]
             switch source {
             case let .sideBySide(id):
                 guard let frame = track(id), frame.isSideBySide else { return nil }

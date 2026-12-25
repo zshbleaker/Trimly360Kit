@@ -5,7 +5,7 @@
 //  Where a horizon-levelled picture faces, followed through a recording.
 //  Levelling one pose lays the camera's forward axis on
 //  the horizon (`Leveling.levelled`,
-//  `GoProGravityTimeline.levelledFrame`). That is exact while the axis is
+//  `GoProEACGeometry.levelledFrame`). That is exact while the axis is
 //  well off vertical, but it has nowhere to point when the axis stands
 //  straight up or down, and either side of vertical it points opposite ways:
 //  a camera pitched up 89° and one pitched up 91° would face the world in

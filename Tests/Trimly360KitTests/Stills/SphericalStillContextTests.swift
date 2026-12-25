@@ -27,8 +27,8 @@ struct SphericalStillContextTests {
     }
 
     private static let tracks = [
-        SphericalProbe.VideoTrack(id: 1, width: 4096, height: 1344),
-        SphericalProbe.VideoTrack(id: 6, width: 4096, height: 1344),
+        SphericalVideoTrack(id: 1, width: 4096, height: 1344),
+        SphericalVideoTrack(id: 6, width: 4096, height: 1344),
     ]
 
     private static func layout(_ bytes: Data) throws -> SphericalLayout {

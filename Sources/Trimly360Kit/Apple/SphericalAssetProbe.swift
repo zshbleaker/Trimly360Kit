@@ -45,7 +45,7 @@ public nonisolated enum SphericalAssetProbe {
         guard mayBeSpherical(pathExtension: pathExtension) else { return nil }
         let tracks = try await asset.loadTracks(withMediaType: .video)
         guard !tracks.isEmpty else { return nil }
-        var facts: [SphericalProbe.VideoTrack] = []
+        var facts: [SphericalVideoTrack] = []
         var projection: DeclaredProjection?
         var packing: DeclaredViewPacking?
         for track in tracks {

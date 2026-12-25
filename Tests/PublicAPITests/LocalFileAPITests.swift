@@ -53,7 +53,7 @@ func inspectOriginal(_ bytes: any MediaByteSource) throws -> SphericalInspection
 }
 
 func inspectAndReadMotion(
-    _ bytes: any MediaByteSource, knownExtension: String, tracks: [SphericalProbe.VideoTrack]
+    _ bytes: any MediaByteSource, knownExtension: String, tracks: [SphericalVideoTrack]
 ) throws -> SphericalInspection {
     let request = SphericalProbeRequest(pathExtension: knownExtension, videoTracks: tracks)
     let inspection = try request.inspect(reading: bytes)
