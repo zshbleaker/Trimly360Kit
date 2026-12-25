@@ -3,6 +3,29 @@
 All notable changes to this package are described here. It follows
 [Semantic Versioning](https://semver.org).
 
+## [1.1.0] - 2026-12-25
+
+What the same file gives now:
+
+- Probe results (layout, calibration, camera body): unchanged.
+- Telemetry (samples, clock origin, axes, fusion): unchanged.
+- Default colour and frame timing: unchanged.
+
+### Added
+
+- `SphericalVideo.open(_:keepingAsset:)` and `SphericalVideo.asset`: with
+  `keepingAsset: true` a video with a layout has the asset it was probed through, for
+  playing it, for stills and for an export, so that the file is not opened a second
+  time. The file then stays open as long as the value or the asset is in use. By
+  default no asset is kept and files are closed as before.
+- `SphericalRenderConfiguration.sourceColor`: names what a composition or a still does
+  without a configuration.
+- `SphericalComposition.videoComposition(for:rendering:through:exportTimeRange:renderSize:configuring:)`:
+  makes the composition of an export from its `SphericalRenderSpec`, and returns a
+  value of the caller's, such as the grade it chose, beside it.
+- `SphericalViewingPlayer`: a player that only shows a video conforms with four
+  properties and gets the look gestures, redrawing and resetting.
+
 ## [1.0.0] - 2026-12-25
 
 The first version.
@@ -56,4 +79,5 @@ The first version.
 - iOS, macOS, tvOS or visionOS 26 or later, a Swift 6.2 toolchain or later. Tests
   run on macOS only.
 
+[1.1.0]: https://github.com/zshbleaker/Trimly360Kit/releases/tag/1.1.0
 [1.0.0]: https://github.com/zshbleaker/Trimly360Kit/releases/tag/1.0.0
