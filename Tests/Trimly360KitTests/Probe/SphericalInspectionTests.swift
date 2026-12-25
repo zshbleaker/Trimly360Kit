@@ -7,6 +7,7 @@
 //  are refused; and what the camera store is given and lends.
 //
 
+import TrimlyMediaKit
 import Foundation
 import Testing
 @testable import Trimly360Kit
@@ -28,7 +29,7 @@ struct SphericalInspectionTests {
     }
 
     private static func inspectMovie(_ boxes: [UInt8]...) throws -> SphericalInspection {
-        try SphericalProbeRequest(pathExtension: "", videoTracks: wide).inspect(reading: SphericalDataSource(movie(boxes)))
+        try SphericalProbeRequest(pathExtension: "", videoTracks: wide).inspect(reading: MediaDataSource(movie(boxes)))
     }
 
     private static func reads(_ data: Data, _ operation: (RecordingByteSource) throws -> Void) rethrows -> Reads {
@@ -117,7 +118,7 @@ struct SphericalInspectionTests {
         }
         for projection in [DeclaredProjection.rectilinear, .other] {
             let request = SphericalProbeRequest(pathExtension: "mp4", videoTracks: Self.wide, declaredProjection: projection)
-            #expect(try request.inspect(reading: SphericalDataSource(data)).outcome == .unsupported(.mesh))
+            #expect(try request.inspect(reading: MediaDataSource(data)).outcome == .unsupported(.mesh))
         }
     }
 
@@ -126,7 +127,7 @@ struct SphericalInspectionTests {
     @Test("two square tracks named insv without a trailer: the extension's rules, a nominal calibration")
     func nominalInsta360() throws {
         let request = SphericalProbeRequest(pathExtension: "INSV", videoTracks: Self.squares)
-        let inspection = try request.inspect(reading: SphericalDataSource(Insta360Stub.x5Video(trailer: false)))
+        let inspection = try request.inspect(reading: MediaDataSource(Insta360Stub.x5Video(trailer: false)))
         #expect(inspection.rawFormatHint == .insta360)
         #expect(inspection.metadata == nil)
         guard case let .supported(.dualFisheye(_, calibration)) = inspection.outcome else {
@@ -141,7 +142,7 @@ struct SphericalInspectionTests {
         for (ext, hint) in [("insv", RawSphericalFormat.insta360), ("osv", .dji), ("360", .goPro)] {
             let inspection = try SphericalProbeRequest(pathExtension: ext, videoTracks: [
                 Track(id: 1, width: 1920, height: 1080),
-            ]).inspect(reading: SphericalDataSource(sphere))
+            ]).inspect(reading: MediaDataSource(sphere))
             #expect(inspection.outcome == .unsupported(.rawTrackLayout), Comment(rawValue: ext))
             #expect(inspection.rawFormatHint == hint)
             #expect(inspection.metadata == nil)
@@ -215,7 +216,7 @@ struct SphericalInspectionTests {
         ]
         for tracks in invalid {
             let request = SphericalProbeRequest(pathExtension: ext, videoTracks: tracks, declaredProjection: .equirectangular)
-            #expect(throws: SphericalInputError.invalidTracks) { try request.inspect(reading: Unreadable()) }
+            #expect(throws: MediaInputError.invalidTracks) { try request.inspect(reading: Unreadable()) }
         }
     }
 
@@ -224,10 +225,10 @@ struct SphericalInspectionTests {
         let zero = [Track(id: 1, width: 0, height: 0), Track(id: 2, width: 0, height: 0)]
         for ext in ["insv", "osv", "360"] {
             let request = SphericalProbeRequest(pathExtension: ext, videoTracks: zero)
-            #expect(try request.inspect(reading: SphericalDataSource(Data())).outcome == .unsupported(.rawTrackLayout))
+            #expect(try request.inspect(reading: MediaDataSource(Data())).outcome == .unsupported(.rawTrackLayout))
         }
         #expect(try SphericalProbeRequest(pathExtension: "mp4", videoTracks: zero)
-            .inspect(reading: SphericalDataSource(Data())).outcome == .noEvidence)
+            .inspect(reading: MediaDataSource(Data())).outcome == .noEvidence)
     }
 
     @Test("a failed read is thrown as it is, never a verdict")
@@ -246,7 +247,7 @@ struct SphericalInspectionTests {
         #expect(inspection.request == nil && inspection.rawFormatHint == nil && inspection.metadata == nil)
     }
 
-    private struct Unreadable: SphericalByteSource {
+    private struct Unreadable: MediaByteSource {
         var length: Int64 { 4096 }
         func read(at offset: Int64, count: Int) throws -> Data { throw CocoaError(.fileReadUnknown) }
     }
@@ -266,7 +267,7 @@ struct SphericalCameraStoreTests {
     private let sideBySide = SphericalProbeRequest(pathExtension: "insv", videoTracks: [.init(id: 1, width: 5760, height: 2880)])
 
     private func calibration(_ data: Data, _ store: CameraStore) throws -> LensCalibration {
-        let layout = try #require(try sideBySide.inspect(reading: SphericalDataSource(data), cameras: store).layout)
+        let layout = try #require(try sideBySide.inspect(reading: MediaDataSource(data), cameras: store).layout)
         guard case let .dualFisheye(_, calibration) = layout else {
             throw CocoaError(.featureUnsupported)
         }

@@ -8,6 +8,7 @@
 //  through the same byte source as the other probes.
 //  Format: https://github.com/gopro/gpmf-parser/blob/main/docs/README.md
 //
+import TrimlyMediaKit
 import Foundation
 
 nonisolated enum GoProGravityReader {
@@ -20,11 +21,11 @@ nonisolated enum GoProGravityReader {
     /// telemetry), read from the head of the track's tables. What the layout levels by
     /// (`GoProEACGeometry.startDown`), equal to the full timeline's value at
     /// time zero. Nil without a readable GRAV sample in its first packets.
-    static func startDown(_ source: any SphericalByteSource) throws -> Vec3? {
+    static func startDown(_ source: any MediaByteSource) throws -> Vec3? {
         let packets: [MP4SampleTable.Sample]
         do {
             packets = try MP4SampleTable.firstSamples(source, entry: "gpmd", count: maxStartPackets)
-        } catch is SphericalMotionReadError {
+        } catch is MP4ReadError {
             // The lens layout is known from the video tracks. Initial levelling
             // is optional here; the full motion read reports the failure.
             return nil

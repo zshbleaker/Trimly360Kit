@@ -17,10 +17,10 @@ offsets in it point into the data; a file made for streaming is refused
 /// A copy of a finished equirectangular MP4 with Spherical Video V2 tags. The
 /// movie box has to follow all media data.
 func writeTaggedCopy(of url: URL, to destination: URL) throws {
-    let source = try LocalSphericalByteSource(url: url)
-    let boxes = try SphericalVideoMetadataReader.topLevelBoxes(source)
-    let movie = try SphericalVideoMetadataWriter.rewritableMoov(in: boxes, fileLength: source.length)
-    guard let size = movie.size else { throw SphericalMetadataWriteError.malformed }
+    let source = try LocalMediaByteSource(url: url)
+    let boxes = try MP4Container.topLevelBoxes(source)
+    let movie = try MP4Container.rewritableMoov(in: boxes, fileLength: source.length)
+    guard let size = movie.size else { throw MP4WriteError.malformed }
     let old = try source.read(at: movie.offset, count: Int(size))
     let tagged = try SphericalVideoMetadataWriter.injecting(
         intoMoovBox: old, bounds: .full, stereo: .mono, tool: "Example"

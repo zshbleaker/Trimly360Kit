@@ -6,6 +6,7 @@
 //  (`DocumentationTests` compares them), and what it gives.
 //
 
+import TrimlyMediaKit
 import AVFoundation
 import Foundation
 import simd
@@ -25,7 +26,7 @@ func frontThumbnail(of url: URL) async throws -> CGImage? {
 
 /// A container that a server hands out in ranges. `fetch` is yours: it blocks
 /// until it has the bytes, and throws when it cannot get them.
-struct RemoteSource: SphericalByteSource {
+struct RemoteSource: MediaByteSource {
     let length: Int64
     let fetch: @Sendable (Range<Int64>) throws -> Data
 
@@ -44,7 +45,7 @@ struct StoredProbe: Codable {
 /// The stored layout while the tracks and declarations are still the same, else
 /// a new one.
 func layout(
-    for request: SphericalProbeRequest, stored: inout StoredProbe?, reading source: any SphericalByteSource
+    for request: SphericalProbeRequest, stored: inout StoredProbe?, reading source: any MediaByteSource
 ) throws -> SphericalLayout? {
     if let stored, stored.request == request { return stored.layout }
     let inspection = try request.inspect(reading: source)
@@ -71,10 +72,10 @@ func steady(
 /// A copy of a finished equirectangular MP4 with Spherical Video V2 tags. The
 /// movie box has to follow all media data.
 func writeTaggedCopy(of url: URL, to destination: URL) throws {
-    let source = try LocalSphericalByteSource(url: url)
-    let boxes = try SphericalVideoMetadataReader.topLevelBoxes(source)
-    let movie = try SphericalVideoMetadataWriter.rewritableMoov(in: boxes, fileLength: source.length)
-    guard let size = movie.size else { throw SphericalMetadataWriteError.malformed }
+    let source = try LocalMediaByteSource(url: url)
+    let boxes = try MP4Container.topLevelBoxes(source)
+    let movie = try MP4Container.rewritableMoov(in: boxes, fileLength: source.length)
+    guard let size = movie.size else { throw MP4WriteError.malformed }
     let old = try source.read(at: movie.offset, count: Int(size))
     let tagged = try SphericalVideoMetadataWriter.injecting(
         intoMoovBox: old, bounds: .full, stereo: .mono, tool: "Example"
@@ -94,11 +95,11 @@ func writeTaggedCopy(of url: URL, to destination: URL) throws {
 func explain(_ error: any Error) -> String {
     switch error {
     case is CancellationError: "cancelled"
-    case let error as SphericalInputError: "wrong input: \(error)"
-    case let error as SphericalMotionReadError: error.description
+    case let error as MediaInputError: "wrong input: \(error)"
+    case let error as MP4ReadError: error.description
     case let error as SphericalCompositionError: error.description
     case let error as SphericalCompositorError: error.description
-    case let error as SphericalMetadataWriteError: "cannot be tagged: \(error)"
+    case let error as MP4WriteError: "cannot be tagged: \(error)"
     default: error.localizedDescription
     }
 }
@@ -146,9 +147,9 @@ struct ReadingExampleTests {
     @Test func aStoredProbeIsUsedAgain() throws {
         let request = SphericalProbeRequest(videoTracks: [.init(id: 1, width: 3840, height: 1920)])
         var stored: StoredProbe?
-        #expect(try layout(for: request, stored: &stored, reading: SphericalDataSource(Self.sphere)) == .equirectangular(.full))
+        #expect(try layout(for: request, stored: &stored, reading: MediaDataSource(Self.sphere)) == .equirectangular(.full))
         // Nothing is read: an empty source would give no layout.
-        #expect(try layout(for: request, stored: &stored, reading: SphericalDataSource(Data())) == .equirectangular(.full))
+        #expect(try layout(for: request, stored: &stored, reading: MediaDataSource(Data())) == .equirectangular(.full))
         let decoded = try JSONDecoder().decode(StoredProbe.self, from: JSONEncoder().encode(stored))
         #expect(decoded.request == request && decoded.layout == .equirectangular(.full))
     }
@@ -178,15 +179,15 @@ struct ReadingExampleTests {
             try? FileManager.default.removeItem(at: copy)
         }
         try writeTaggedCopy(of: original, to: copy)
-        let metadata = try SphericalVideoMetadataReader.read(LocalSphericalByteSource(url: copy))
+        let metadata = try SphericalVideoMetadataReader.read(LocalMediaByteSource(url: copy))
         #expect(metadata?.projection == .equirectangular(.full) && metadata?.stereo == .mono)
         #expect(try Data(contentsOf: original) == SyntheticMP4.file())
-        #expect(throws: SphericalMetadataWriteError.alreadyTagged) { try writeTaggedCopy(of: copy, to: temporaryURL("again.mp4")) }
+        #expect(throws: MP4WriteError.alreadyTagged) { try writeTaggedCopy(of: copy, to: temporaryURL("again.mp4")) }
     }
 
     @Test func errorsInWords() {
         #expect(explain(CancellationError()) == "cancelled")
-        #expect(explain(SphericalInputError.nonFileURL) == "wrong input: nonFileURL")
-        #expect(explain(SphericalMotionReadError.truncatedMoov).contains("moov"))
+        #expect(explain(MediaInputError.nonFileURL) == "wrong input: nonFileURL")
+        #expect(explain(MP4ReadError.truncatedMoov).contains("moov"))
     }
 }

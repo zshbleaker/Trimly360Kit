@@ -2,9 +2,10 @@
 //  ByteSourceTests.swift
 //  Trimly360KitTests
 //
-//  The contract of `SphericalByteSource`, on the memory and the file source.
+//  The contract of `MediaByteSource`, on the memory and the file source.
 //
 
+import TrimlyMediaKit
 import Foundation
 import Testing
 @testable import Trimly360Kit
@@ -18,13 +19,13 @@ enum SourceKind: CaseIterable {
 
 /// A source of the given kind over `data`. The file of a file source is removed
 /// right away; the open descriptor keeps its bytes.
-private nonisolated func makeSource(_ kind: SourceKind, of data: Data) throws -> any SphericalByteSource {
+private nonisolated func makeSource(_ kind: SourceKind, of data: Data) throws -> any MediaByteSource {
     switch kind {
     case .memory:
-        return SphericalDataSource(data)
+        return MediaDataSource(data)
     case .file:
         let file = try TemporaryFile(data)
-        return try withExtendedLifetime(file) { try LocalSphericalByteSource(url: file.url) }
+        return try withExtendedLifetime(file) { try LocalMediaByteSource(url: file.url) }
     }
 }
 
@@ -51,7 +52,7 @@ struct ByteSourceTests {
         let source = try makeSource(kind, of: bytes)
         #expect(try source.read(at: 0, count: .max).count == 64)
         #expect(try source.read(at: 60, count: .max) == Data([60, 61, 62, 63]))
-        #expect(try SphericalDataSource(bytes[16..<32]).read(at: 14, count: .max) == Data([30, 31]))
+        #expect(try MediaDataSource(bytes[16..<32]).read(at: 14, count: .max) == Data([30, 31]))
     }
 
     @Test(arguments: SourceKind.allCases)
@@ -82,7 +83,7 @@ struct ByteSourceTests {
     @Test func aSliceIsAContainerOfItsOwn() throws {
         let slice = bytes[16..<32]
         #expect(slice.startIndex == 16)
-        let source = SphericalDataSource(slice)
+        let source = MediaDataSource(slice)
         #expect(source.length == 16)
         #expect(try source.read(at: 0, count: 3) == Data([16, 17, 18]))
         #expect(try source.read(at: 14, count: 8) == Data([30, 31]))
@@ -96,7 +97,7 @@ struct ByteSourceTests {
     @Test func aMissingFileThrows() {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("trimly360-\(UUID().uuidString)")
         #expect {
-            _ = try LocalSphericalByteSource(url: url)
+            _ = try LocalMediaByteSource(url: url)
         } throws: { error in
             (error as? POSIXError)?.code == .ENOENT
         }
@@ -107,13 +108,13 @@ struct ByteSourceTests {
         let file = try TemporaryFile(bytes)
         let remote = try #require(URL(string: "https://example.com" + file.url.path))
         #expect(remote.path == file.url.path)
-        #expect(throws: SphericalInputError.nonFileURL) { _ = try LocalSphericalByteSource(url: remote) }
+        #expect(throws: MediaInputError.nonFileURL) { _ = try LocalMediaByteSource(url: remote) }
     }
 
     @Test func releasingTheSourceClosesTheFile() throws {
         let file = try TemporaryFile(bytes)
         #expect(try file.openDescriptors() == 0)
-        var source: LocalSphericalByteSource? = try LocalSphericalByteSource(url: file.url)
+        var source: LocalMediaByteSource? = try LocalMediaByteSource(url: file.url)
         #expect(try file.openDescriptors() == 1)
         #expect(try source?.read(at: 0, count: 1).count == 1)
         source = nil

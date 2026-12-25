@@ -1,6 +1,6 @@
 //
-//  SphericalByteSource.swift
-//  Trimly360Kit
+//  MediaByteSource.swift
+//  TrimlyMediaKit
 //
 //  What the library reads a video file through. It asks for bounded ranges of
 //  the container instead of a URL, so that a file may be local, in memory or
@@ -40,7 +40,7 @@ import Foundation
 /// above all on a network, must not run on the main thread or on a thread of
 /// Swift's cooperative pool: put the whole operation that uses the source on a
 /// queue made for blocking work.
-public nonisolated protocol SphericalByteSource: Sendable {
+public nonisolated protocol MediaByteSource: Sendable {
     /// The total length of the container in bytes.
     var length: Int64 { get }
 
@@ -66,7 +66,7 @@ public nonisolated protocol SphericalByteSource: Sendable {
     func read(_ ranges: [Range<Int64>]) throws -> [Data]
 }
 
-nonisolated extension SphericalByteSource {
+nonisolated extension MediaByteSource {
     /// Reads one range after the other with ``read(at:count:)``, and stops at
     /// the first error.
     public func read(_ ranges: [Range<Int64>]) throws -> [Data] {

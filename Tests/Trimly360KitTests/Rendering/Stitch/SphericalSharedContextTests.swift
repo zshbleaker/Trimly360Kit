@@ -13,6 +13,7 @@
 //  That is why `SphericalKernel` compiles one library per kernel.
 //
 
+import TrimlyMediaKit
 import CoreImage
 import CoreVideo
 import Foundation
@@ -171,7 +172,7 @@ struct SphericalSharedContextTests {
     @Test("a composition renders through the process-wide context of its colour and lens size")
     func compositionsShareTheCachedContext() throws {
         let budget = SphericalRenderBudget(lensTextureSizes: [CGSize(width: 384, height: 384), CGSize(width: 384, height: 384)])
-        let configuration = SphericalRenderConfiguration.ungraded(SphericalSourceColor(extensions: [:]), budget: budget)
+        let configuration = SphericalRenderConfiguration.ungraded(VideoColorInfo.classify(extensions: [:]), budget: budget)
         #expect(configuration.context === SharedContextFixture.sharedContext())
     }
 }

@@ -1,6 +1,6 @@
 //
 //  DJIRecordingEdges.swift
-//  Trimly360Kit
+//  TrimlyMediaKit
 //
 //  Whether one DJI file goes on where another ended. DJI splits a long
 //  recording into files; the counter each frame carries in its `djmd` record
@@ -26,7 +26,7 @@ public nonisolated struct DJIRecordingEdges: Equatable, Sendable {
     let firstFrameSeconds: Double
     let lastFrameSeconds: Double
 
-    init(first: UInt64, last: UInt64, firstFrameSeconds: Double, lastFrameSeconds: Double) {
+    package init(first: UInt64, last: UInt64, firstFrameSeconds: Double, lastFrameSeconds: Double) {
         self.first = first
         self.last = last
         self.firstFrameSeconds = firstFrameSeconds
@@ -49,9 +49,9 @@ public nonisolated struct DJIRecordingEdges: Equatable, Sendable {
     ///
     /// - Returns: Nil for a file without such a track, or whose counter does not
     ///   advance frame by frame.
-    /// - Throws: ``SphericalMotionReadError`` when the tables cannot be read, and
+    /// - Throws: ``MP4ReadError`` when the tables cannot be read, and
     ///   the errors of `source` as they are.
-    public static func read(_ source: any SphericalByteSource) throws -> Self? {
+    public static func read(_ source: any MediaByteSource) throws -> Self? {
         let samples = try MP4SampleTable.edgeSamples(source, entry: "djmd", count: sampleCount)
         guard samples.count == sampleCount * 2,
               samples.allSatisfy({ MP4SampleTable.fits($0, length: source.length, maximumSize: maximumSampleBytes) })
@@ -67,7 +67,7 @@ public nonisolated struct DJIRecordingEdges: Equatable, Sendable {
                     firstFrameSeconds: samples[0].duration, lastFrameSeconds: samples[tail + 2].duration)
     }
 
-    static func counter(_ data: Data) -> UInt64? {
+    package static func counter(_ data: Data) -> UInt64? {
         guard let frame = ProtobufWireReader.path(data, [3, 1]),
               let fields = try? ProtobufWireReader.fields(frame) else { return nil }
         return fields.first { $0.number == 2 && $0.wireType == ProtoField.varint }?.integer

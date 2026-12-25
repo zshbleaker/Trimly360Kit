@@ -7,6 +7,7 @@
 //  source of the caller's own.
 //
 
+import TrimlyMediaKit
 import AVFoundation
 import Foundation
 import Testing
@@ -40,7 +41,7 @@ func printMotion(_ url: URL) async throws {
     }
 }
 
-func inspectOriginal(_ bytes: any SphericalByteSource) throws -> SphericalInspection {
+func inspectOriginal(_ bytes: any MediaByteSource) throws -> SphericalInspection {
     let request = SphericalProbeRequest(
         pathExtension: "insv",
         videoTracks: [
@@ -52,7 +53,7 @@ func inspectOriginal(_ bytes: any SphericalByteSource) throws -> SphericalInspec
 }
 
 func inspectAndReadMotion(
-    _ bytes: any SphericalByteSource, knownExtension: String, tracks: [SphericalProbe.VideoTrack]
+    _ bytes: any MediaByteSource, knownExtension: String, tracks: [SphericalProbe.VideoTrack]
 ) throws -> SphericalInspection {
     let request = SphericalProbeRequest(pathExtension: knownExtension, videoTracks: tracks)
     let inspection = try request.inspect(reading: bytes)
@@ -64,7 +65,7 @@ func inspectAndReadMotion(
 }
 
 func metadataOnly(_ data: Data) throws -> SphericalVideoMetadata? {
-    let metadata = try SphericalVideoMetadataReader.read(SphericalDataSource(data))
+    let metadata = try SphericalVideoMetadataReader.read(MediaDataSource(data))
     return metadata
 }
 
@@ -106,7 +107,7 @@ struct LocalFileAPITests {
 
     @Test func whatIsAnError() async throws {
         let remote = try #require(URL(string: "https://example.com/clip.mp4"))
-        await #expect(throws: SphericalInputError.nonFileURL) { try await SphericalVideo.open(remote) }
+        await #expect(throws: MediaInputError.nonFileURL) { try await SphericalVideo.open(remote) }
         let missing = FileManager.default.temporaryDirectory.appendingPathComponent("trimly360-\(UUID().uuidString).insv")
         await #expect(throws: (any Error).self) { try await SphericalVideo.open(missing) }
         let cancelled = Task {
@@ -134,15 +135,15 @@ struct LocalFileAPITests {
             let opened = try await SphericalVideo.open(url).inspection
             let asset = AVURLAsset(url: url, options: SphericalAssetProbe.assetOptions(pathExtension: "360"))
             let request = try #require(try await SphericalAssetProbe.request(for: asset, pathExtension: "360"))
-            let fromAsset = try request.inspect(reading: LocalSphericalByteSource(url: url))
-            let byHand = try inspectAndReadMotion(SphericalDataSource(Self.faces), knownExtension: "360", tracks: request.videoTracks)
+            let fromAsset = try request.inspect(reading: LocalMediaByteSource(url: url))
+            let byHand = try inspectAndReadMotion(MediaDataSource(Self.faces), knownExtension: "360", tracks: request.videoTracks)
             #expect(opened.outcome == fromAsset.outcome && opened.outcome == byHand.outcome)
             #expect(opened.request == request && byHand.request == request)
         }
     }
 
     @Test func trackIDsAreTheCallers() throws {
-        let inspection = try inspectOriginal(SphericalDataSource(Data()))
+        let inspection = try inspectOriginal(MediaDataSource(Data()))
         #expect(inspection.layout?.lensTrackIDs == [6, 1])
         let metadata = try metadataOnly(Self.sphere)
         #expect(metadata?.projection == .equirectangular(.full))

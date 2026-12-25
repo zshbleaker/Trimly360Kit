@@ -1,6 +1,6 @@
 //
 //  MP4SampleTable.swift
-//  Trimly360Kit
+//  TrimlyMediaKit
 //
 //  Where the samples of a timed-metadata track sit in an MP4, and when they
 //  play: the track found by its sample entry (`gpmd`, `djmd` — never by
@@ -20,20 +20,20 @@
 
 import Foundation
 
-nonisolated enum MP4SampleTable {
-    nonisolated struct Sample: Equatable, Sendable {
-        var offset: UInt64
-        var size: Int
+package nonisolated enum MP4SampleTable {
+    package nonisolated struct Sample: Equatable, Sendable {
+        package var offset: UInt64
+        package var size: Int
         /// Source seconds.
-        var time: Double
-        var duration: Double
+        package var time: Double
+        package var duration: Double
     }
 
     /// The most bytes read of one track box. A metadata track costs about 16
     /// bytes a sample (stsz 4, stco 4 or co64 8, stts and stsc small): 32 MiB
     /// is two million frames, 11 hours at 50 fps, past any file a camera
     /// writes, and the decoded table is bounded by `samples`' own 10 million.
-    static let maxTrackLength = 32 * 1024 * 1024
+    package static let maxTrackLength = 32 * 1024 * 1024
     /// The most bytes of a sample description read to tell its track.
     private static let maxSampleDescriptionLength = 64 * 1024
     /// Most entries of stsc and stts read from the head of a table.
@@ -44,7 +44,7 @@ nonisolated enum MP4SampleTable {
     /// order, every one when `maxSamples` allows, else every n-th. Empty
     /// without a moov or such a track. A moov or track that cannot be read
     /// in full is an error, distinct from there being no track.
-    static func samples(_ source: any SphericalByteSource, entry: String, maxSamples: Int = .max) throws -> [Sample] {
+    package static func samples(_ source: any MediaByteSource, entry: String, maxSamples: Int = .max) throws -> [Sample] {
         guard var found = try locate(source, entry: entry) else { return [] }
         return try wholeTrack(&found, entry: entry, maxSamples: maxSamples)
     }
@@ -54,13 +54,13 @@ nonisolated enum MP4SampleTable {
         _ found: inout Found, entry: String, maxSamples: Int, edgeCount: Int? = nil
     ) throws -> [Sample] {
         let trak = found.boxes.trak
-        guard trak.size <= Int64(maxTrackLength) else { throw SphericalMotionReadError.sampleTableTooLarge(size: trak.size) }
-        guard let bytes = try found.walker.read(trak, maxBytes: maxTrackLength) else { throw SphericalMotionReadError.truncatedMoov }
+        guard trak.size <= Int64(maxTrackLength) else { throw MP4ReadError.sampleTableTooLarge(size: trak.size) }
+        guard let bytes = try found.walker.read(trak, maxBytes: maxTrackLength) else { throw MP4ReadError.truncatedMoov }
         return samples(bytes, entry: entry, maxSamples: maxSamples, edgeCount: edgeCount)
     }
 
     /// Read the table once and keep only the first and last packets.
-    static func edgeSamples(_ source: any SphericalByteSource, entry: String, count: Int) throws -> [Sample] {
+    package static func edgeSamples(_ source: any MediaByteSource, entry: String, count: Int) throws -> [Sample] {
         guard count > 0, var found = try locate(source, entry: entry) else { return [] }
         return try wholeTrack(&found, entry: entry, maxSamples: .max, edgeCount: count)
     }
@@ -69,7 +69,7 @@ nonisolated enum MP4SampleTable {
     /// tables alone: the cost of a probe that wants one packet of a long
     /// recording, not of the whole table. Equal to `samples(...).prefix(count)`;
     /// a table whose head cannot be read this way falls back to the full read.
-    static func firstSamples(_ source: any SphericalByteSource, entry: String, count: Int) throws -> [Sample] {
+    package static func firstSamples(_ source: any MediaByteSource, entry: String, count: Int) throws -> [Sample] {
         guard count > 0, var found = try locate(source, entry: entry) else { return [] }
         let head = try headSamples(&found.walker, found.boxes, entry: entry, count: count)
         if !head.isEmpty { return Array(head.prefix(count)) }
@@ -84,12 +84,12 @@ nonisolated enum MP4SampleTable {
     }
 
     /// The first trak whose sample description holds an entry of type `entry`.
-    private static func locate(_ source: any SphericalByteSource, entry: String) throws -> Found? {
-        let top = try SphericalVideoMetadataReader.topLevelBoxes(source)
+    private static func locate(_ source: any MediaByteSource, entry: String) throws -> Found? {
+        let top = try MP4Container.topLevelBoxes(source)
         guard let moov = top.first(where: { $0.type == "moov" }) else { return nil }
         let remaining = source.length - moov.offset
         let size = moov.size ?? remaining
-        guard size >= Int64(moov.headerLength), size <= remaining else { throw SphericalMotionReadError.truncatedMoov }
+        guard size >= Int64(moov.headerLength), size <= remaining else { throw MP4ReadError.truncatedMoov }
         var walker = MP4BoxWalker(source: source)
         let payload = (moov.offset + Int64(moov.headerLength))..<(moov.offset + size)
         for trak in try walker.children(in: payload) where trak.type == "trak" {
@@ -184,7 +184,7 @@ nonisolated enum MP4SampleTable {
     /// of type `entry`, in time order: every one when `maxSamples` allows,
     /// else every n-th spread over the recording, its last one included.
     /// Empty when there is no such track or its tables do not add up.
-    static func samples(_ b: [UInt8], entry: String, maxSamples: Int = .max, edgeCount: Int? = nil) -> [Sample] {
+    package static func samples(_ b: [UInt8], entry: String, maxSamples: Int = .max, edgeCount: Int? = nil) -> [Sample] {
         for track in MP4Bytes.boxes(b, start: 0, end: b.count) where track.type == "trak" {
             guard let mdia = child("mdia", track, b), let mdhd = child("mdhd", mdia, b),
                   let minf = child("minf", mdia, b), let stbl = child("stbl", minf, b),
@@ -247,7 +247,7 @@ nonisolated enum MP4SampleTable {
     }
 
     /// Whether `sample` lies within a file of `length` bytes and is at most `maximumSize` long.
-    static func fits(_ sample: Sample, length: Int64, maximumSize: Int) -> Bool {
+    package static func fits(_ sample: Sample, length: Int64, maximumSize: Int) -> Bool {
         sample.size > 0 && sample.size <= maximumSize
             && sample.offset <= UInt64(max(0, length))
             && UInt64(sample.size) <= UInt64(max(0, length)) - sample.offset

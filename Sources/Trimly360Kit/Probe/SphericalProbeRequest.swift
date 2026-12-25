@@ -15,6 +15,7 @@
 //    else the spherical boxes of the first video track.
 //
 
+import TrimlyMediaKit
 import Foundation
 
 /// What is known about a file before its container bytes are read, and the
@@ -104,14 +105,14 @@ public nonisolated struct SphericalProbeRequest: Codable, Hashable, Sendable {
     ///     file gets the nominal lens.
     /// - Returns: The verdict. A request without tracks is
     ///   ``SphericalProbeOutcome/notProbed(_:)``.
-    /// - Throws: ``SphericalInputError/invalidTracks`` before any read, and the
+    /// - Throws: ``MediaInputError/invalidTracks`` before any read, and the
     ///   errors of `source` as they are: a failed read is never a verdict.
     public func inspect(
-        reading source: any SphericalByteSource,
+        reading source: any MediaByteSource,
         cameras: (any SphericalCameraCalibrationStore)? = nil
     ) throws -> SphericalInspection {
         if let decided = try inspectWithoutReading() { return decided }
-        switch SphericalFileExtensions.rawFormat(pathExtension: pathExtension) {
+        switch CameraFileExtensions.rawFormat(pathExtension: pathExtension) {
         case .insta360:
             let trailer = try Insta360TrailerReader.read(source)
             return raw(SphericalProbe.insta360Layout(trailer: trailer, videoTracks: videoTracks, cameras: cameras))
@@ -138,8 +139,8 @@ public nonisolated struct SphericalProbeRequest: Codable, Hashable, Sendable {
     /// do. For a caller who would have to open the file first.
     func inspectWithoutReading() throws -> SphericalInspection? {
         guard !videoTracks.isEmpty else { return SphericalInspection(request: self, outcome: .notProbed(.noVideoTrack)) }
-        guard hasValidTracks else { throw SphericalInputError.invalidTracks }
-        guard SphericalFileExtensions.rawFormat(pathExtension: pathExtension) == nil else { return nil }
+        guard hasValidTracks else { throw MediaInputError.invalidTracks }
+        guard CameraFileExtensions.rawFormat(pathExtension: pathExtension) == nil else { return nil }
         return switch SphericalProbe.declaredStitch(projection: declaredProjection, viewPacking: declaredViewPacking) {
         case let .layout(layout): SphericalInspection(request: self, outcome: .supported(layout))
         case .unsupportedStereo: SphericalInspection(request: self, outcome: .unsupported(.stereoPacking))

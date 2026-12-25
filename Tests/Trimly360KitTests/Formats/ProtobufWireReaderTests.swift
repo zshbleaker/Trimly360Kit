@@ -6,6 +6,7 @@
 //  types, lenient reading of a cut message, paths and packed floats.
 //
 
+import TrimlyMediaKit
 import Foundation
 import Testing
 @testable import Trimly360Kit

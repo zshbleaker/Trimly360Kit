@@ -1,6 +1,6 @@
 //
 //  Insta360Trailer.swift
-//  Trimly360Kit
+//  TrimlyMediaKit
 //
 //  The trailer Insta360 cameras append to their files. A .insv video is an
 //  MP4 that ends with the records of the camera: the last 72 bytes are 32
@@ -30,70 +30,70 @@ import Foundation
 /// What the trailer of an Insta360 file says. A field the metadata does not
 /// have is nil; all of them are when the trailer has no readable metadata
 /// record, which still tells the file is a raw dual fisheye one.
-nonisolated struct Insta360Trailer: Hashable, Sendable {
+package nonisolated struct Insta360Trailer: Hashable, Sendable {
     /// Serial number of the camera (field 1).
-    var serial: String?
+    package var serial: String?
     /// Name of the camera, "Insta360 X3" (field 2).
-    var cameraModel: String?
+    package var cameraModel: String?
     /// Firmware version, "v1.0.93_build1" (field 3).
-    var firmware: String?
+    package var firmware: String?
     /// Calibration string V1, an equidistant fisheye per lens (field 5, or its factory copy 17).
-    var offsetV1: String?
+    package var offsetV1: String?
     /// Calibration string V3, the Mei model per lens (field 54, or 56).
-    var offsetV3: String?
+    package var offsetV3: String?
     /// Calibration string V6 of the newer cameras (field 111, or 112).
-    var offsetV6: String?
+    package var offsetV6: String?
     /// Size of the picture the camera took (field 19).
-    var imageWidth: Int?
-    var imageHeight: Int?
+    package var imageWidth: Int?
+    package var imageHeight: Int?
     /// Window of the sensor the picture was cut from (field 27).
-    var crop: SensorWindow?
+    package var crop: SensorWindow?
     /// Full scale of the accelerometer in g and of the gyroscope in degrees per second (field 65).
-    var accelerometerRange: Double?
-    var gyroscopeRange: Double?
+    package var accelerometerRange: Double?
+    package var gyroscopeRange: Double?
     /// Whether the IMU record holds raw 20-byte samples (field 62) rather than 56-byte ones.
-    var isRawGyro = false
+    package var isRawGyro = false
     /// Mean of the accelerometer samples read (x, y, z in the frame of the
     /// IMU): in g, or in units of the full scale when the trailer does not
     /// give it (only its direction matters for levelling). Nil without samples.
-    var meanAccelerometer: Vec3?
+    package var meanAccelerometer: SIMD3<Double>?
     /// Number of accelerometer samples in `meanAccelerometer`.
-    var imuSampleCount = 0
+    package var imuSampleCount = 0
     /// The recording a file belongs to (field 26.3).
-    var groupIdentity: String?
+    package var groupIdentity: String?
     /// Index of the file in its recording (field 26.2).
-    var groupIndex: Int?
+    package var groupIndex: Int?
     /// How the camera stored the video (field 79): 0 unknown, 1 one file per lens, 2 one track per lens.
-    var fileLayout: Int?
+    package var fileLayout: Int?
     /// Which lens the first video track holds (field 80): 0 unknown, 1 lens 1
     /// (the second lens of the calibration strings), 2 lens 0. 1 on every X4
     /// and X5 file seen.
-    var trackOrder: Int?
+    package var trackOrder: Int?
     /// What the picture is (field 129): 2 a double fisheye, 6 an equirect the camera stitched itself.
-    var imageCategory: Int?
+    package var imageCategory: Int?
     /// How the lenses are laid out (field 131): 1 one stream, 2 separate
     /// files, 3 two tracks, 4 two tracks with lens 1 in track 0.
-    var streamLayout: Int?
+    package var streamLayout: Int?
     /// Whether the records were found through the directory of an indexed
     /// trailer (X4 and later) rather than walked backwards (X3 and older).
-    var indexed = false
+    package var indexed = false
 
-    init() {}
+    package init() {}
 }
 
-nonisolated enum Insta360TrailerReader {
+package nonisolated enum Insta360TrailerReader {
     /// The ASCII magic that ends a version 3 Insta360 trailer.
-    static let magic = "8db42d694ccc418790edff439fe026bf"
+    package static let magic = "8db42d694ccc418790edff439fe026bf"
 
     /// Most bytes of the metadata record read (about 2 KB on the X3, 4 KB on
     /// the X5): a longer one is taken as damaged.
-    static let maxMetadataLength = 1024 * 1024
+    package static let maxMetadataLength = 1024 * 1024
 
     /// Most bytes of the IMU record read for the mean of the accelerometer:
     /// a long video has many MB, of which the first ones (about 50 seconds
     /// of raw samples on the X3) are enough to level the recording at the
     /// cost of a short read over the network.
-    static let maxImuLength = 1024 * 1024
+    package static let maxImuLength = 1024 * 1024
 
     private static let tailLength = 72
     private static let trailerVersion = 3
@@ -116,7 +116,7 @@ nonisolated enum Insta360TrailerReader {
 
     /// Whether the file ends with the trailer of an Insta360 camera (version
     /// 3): reads its last 72 bytes only.
-    static func hasTrailer(_ source: SphericalByteSource) throws -> Bool {
+    package static func hasTrailer(_ source: MediaByteSource) throws -> Bool {
         let fileSize = source.length
         guard fileSize >= Int64(tailLength) else { return false }
         let tail = [UInt8](try source.read(at: fileSize - Int64(tailLength), count: tailLength))
@@ -131,14 +131,14 @@ nonisolated enum Insta360TrailerReader {
     /// as far as these two records only. A damaged record ends the walk, and
     /// a damaged directory the reading: the trailer then has what was read
     /// before it, nothing at worst. Errors of `source` are not caught.
-    static func read(_ source: SphericalByteSource, maxImuLength: Int = maxImuLength) throws -> Insta360Trailer? {
+    package static func read(_ source: MediaByteSource, maxImuLength: Int = maxImuLength) throws -> Insta360Trailer? {
         guard let located = try locate(source, wanted: [metadataRecord, imuRecord]) else { return nil }
         let bytes = located.bytes
         let indexed = located.indexed
         let records = located.records
         let metadata = located.metadata
 
-        var meanAccelerometer: Vec3?
+        var meanAccelerometer: SIMD3<Double>?
         var sampleCount = 0
         if let record = records[imuRecord] {
             let sampleLength = metadata.isRawGyro ? rawImuSampleLength : imuSampleLength
@@ -187,7 +187,7 @@ nonisolated enum Insta360TrailerReader {
     /// The tail, the records found and the metadata, decoded and as it is:
     /// what `read`, `motionRecords` and `metadataPayload` start from. Nil
     /// without a version 3 trailer.
-    private static func locate(_ source: SphericalByteSource, wanted: Set<UInt8>) throws -> (
+    private static func locate(_ source: MediaByteSource, wanted: Set<UInt8>) throws -> (
         bytes: CachedBytes, indexed: Bool, records: [UInt8: Record], metadata: Metadata, metadataPayload: Data?
     )? {
         let fileSize = source.length
@@ -223,7 +223,7 @@ nonisolated enum Insta360TrailerReader {
 
     /// The metadata record's protobuf message, for a reader of fields that are
     /// not the picture's geometry. Nil without a trailer or a readable record.
-    static func metadataPayload(_ source: SphericalByteSource) throws -> Data? {
+    package static func metadataPayload(_ source: MediaByteSource) throws -> Data? {
         try locate(source, wanted: [metadataRecord])?.metadataPayload
     }
 
@@ -234,22 +234,22 @@ nonisolated enum Insta360TrailerReader {
     /// more than the frames at 59.94 fps, see `firstFrameTime`),
     /// with what the metadata says about the samples. Nil without a trailer
     /// or an IMU record.
-    nonisolated struct MotionRecords: Sendable {
-        var imuStart: Int64
-        var imuLength: Int
-        var frameTimesStart: Int64?
-        var frameTimesLength = 0
-        var isRawGyro: Bool
-        var accelerometerRange: Double?
-        var gyroscopeRange: Double?
+    package nonisolated struct MotionRecords: Sendable {
+        package var imuStart: Int64
+        package var imuLength: Int
+        package var frameTimesStart: Int64?
+        package var frameTimesLength = 0
+        package var isRawGyro: Bool
+        package var accelerometerRange: Double?
+        package var gyroscopeRange: Double?
         /// The time of the video's first frame on the IMU's clock (field 24).
         /// Measured on an X5 at 59.94 fps: the record of the frames' times
         /// begins 5–7 entries before it — field 24 equals one of its stamps to the microsecond — and image motion agrees with the
         /// gyroscope on this clock, not on the first stamp's.
-        var firstFrameTime: UInt64?
+        package var firstFrameTime: UInt64?
     }
 
-    static func motionRecords(_ source: SphericalByteSource) throws -> MotionRecords? {
+    package static func motionRecords(_ source: MediaByteSource) throws -> MotionRecords? {
         guard let located = try locate(source, wanted: [metadataRecord, imuRecord, frameTimesRecord]),
               let imu = located.records[imuRecord], imu.length > 0 else { return nil }
         var result = MotionRecords(
@@ -268,7 +268,7 @@ nonisolated enum Insta360TrailerReader {
 
     // MARK: - Track order
 
-    nonisolated enum TrackOrderSource: Sendable, Equatable {
+    package nonisolated enum TrackOrderSource: Sendable, Equatable {
         case field80
         case field131
         case `default`
@@ -279,7 +279,7 @@ nonisolated enum Insta360TrailerReader {
     /// 1, 3: lens 0), else lens 0 (raw360's reading of an absent field). Lens
     /// 0 is the first lens of the calibration strings. Field 80 = 2 and field
     /// 131 = 3 have not been seen on a real file.
-    static func trackOrder(_ trailer: Insta360Trailer?) -> (lensOfTrack0: Int, source: TrackOrderSource) {
+    package static func trackOrder(_ trailer: Insta360Trailer?) -> (lensOfTrack0: Int, source: TrackOrderSource) {
         switch trailer?.trackOrder {
         case 1: return (1, .field80)
         case 2: return (0, .field80)
@@ -373,7 +373,7 @@ nonisolated enum Insta360TrailerReader {
 
     /// Bytes of the file: out of the tail read first when they are in it, else read.
     private struct CachedBytes {
-        let source: SphericalByteSource
+        let source: MediaByteSource
         let tailStart: Int64
         let tail: [UInt8]
 
@@ -394,7 +394,7 @@ nonisolated enum Insta360TrailerReader {
         return bytes[(bytes.count - magic.count)...].elementsEqual(magic)
     }
 
-    static func u32le(_ bytes: [UInt8], _ offset: Int) -> Int {
+    package static func u32le(_ bytes: [UInt8], _ offset: Int) -> Int {
         Int(bytes[offset]) | Int(bytes[offset + 1]) << 8 | Int(bytes[offset + 2]) << 16 | Int(bytes[offset + 3]) << 24
     }
 
@@ -410,26 +410,26 @@ nonisolated enum Insta360TrailerReader {
 
     /// Mean of the accelerometer of `count` raw samples, scaled by `range` (in
     /// g) over the half span of the u16 values.
-    private static func meanRawAccelerometer(_ samples: [UInt8], count: Int, range: Double?) -> Vec3? {
+    private static func meanRawAccelerometer(_ samples: [UInt8], count: Int, range: Double?) -> SIMD3<Double>? {
         guard count > 0, samples.count >= count * rawImuSampleLength else { return nil }
         let scale = (range ?? 1) / rawImuZero
-        var sum = Vec3(0, 0, 0)
+        var sum = SIMD3<Double>(0, 0, 0)
         for i in 0..<count {
             let sample = i * rawImuSampleLength + 8
-            sum += Vec3(Double(u16le(samples, sample)) - rawImuZero, Double(u16le(samples, sample + 2)) - rawImuZero, Double(u16le(samples, sample + 4)) - rawImuZero)
+            sum += SIMD3<Double>(Double(u16le(samples, sample)) - rawImuZero, Double(u16le(samples, sample + 2)) - rawImuZero, Double(u16le(samples, sample + 4)) - rawImuZero)
         }
         return sum / Double(count) * scale
     }
 
     /// Mean of the accelerometer of `count` samples of doubles, leaving out
     /// the ones that are not finite.
-    private static func meanDoubleAccelerometer(_ samples: [UInt8], count: Int) -> Vec3? {
+    private static func meanDoubleAccelerometer(_ samples: [UInt8], count: Int) -> SIMD3<Double>? {
         guard samples.count >= count * imuSampleLength else { return nil }
-        var sum = Vec3(0, 0, 0)
+        var sum = SIMD3<Double>(0, 0, 0)
         var used = 0
         for i in 0..<count {
             let sample = i * imuSampleLength + 8
-            let a = Vec3(f64le(samples, sample), f64le(samples, sample + 8), f64le(samples, sample + 16))
+            let a = SIMD3<Double>(f64le(samples, sample), f64le(samples, sample + 8), f64le(samples, sample + 16))
             if a.x.isFinite, a.y.isFinite, a.z.isFinite {
                 sum += a
                 used += 1

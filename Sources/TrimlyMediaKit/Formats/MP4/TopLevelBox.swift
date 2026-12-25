@@ -1,6 +1,6 @@
 //
 //  TopLevelBox.swift
-//  Trimly360Kit
+//  TrimlyMediaKit
 //
 //  A box at the outermost level of an MP4 file, as the metadata reader lists
 //  them and the writer needs them.

@@ -13,11 +13,11 @@ import Testing
 @Suite("System frameworks")
 struct SystemFrameworksTests {
     private static let known: Set<String> = [
-        "AVFoundation", "AppKit", "CoreGraphics", "CoreImage", "CoreMedia", "CoreVideo", "CryptoKit", "Darwin", "Dispatch",
+        "CoreFoundation", "AVFoundation", "AppKit", "CoreGraphics", "CoreImage", "CoreMedia", "CoreVideo", "CryptoKit", "Darwin", "Dispatch",
         "Foundation", "IOSurface", "Metal", "Observation", "QuartzCore", "SwiftUI", "Synchronization", "os", "simd",
     ]
 
-    @Test("every import of the library is a system framework")
+    @Test("only the rendering engine may import the shared media module")
     func imports() throws {
         let sources = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -34,6 +34,7 @@ struct SystemFrameworksTests {
                 let kinds: Set<Substring> = ["struct", "class", "enum", "protocol", "func", "var", "let", "typealias"]
                 let name = kinds.contains(words[at + 1]) ? words[at + 2] : words[at + 1]
                 let module = String(name.split(separator: ".")[0])
+                if module == "TrimlyMediaKit", file.pathComponents.contains("Trimly360Kit"), !file.pathComponents.contains("TrimlyMediaKit") { continue }
                 #expect(Self.known.contains(module), "\(file.lastPathComponent) imports \(module)")
             }
         }

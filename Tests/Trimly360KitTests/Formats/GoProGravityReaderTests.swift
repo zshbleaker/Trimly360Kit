@@ -1,3 +1,4 @@
+import TrimlyMediaKit
 import Foundation
 import Testing
 @testable import Trimly360Kit
@@ -5,7 +6,7 @@ import Testing
 @Suite("GoPro gravity reader")
 struct GoProGravityReaderTests {
     /// The whole gravity timeline, as the telemetry read gives it.
-    private static func timeline(_ source: any SphericalByteSource) throws -> GoProGravityTimeline? {
+    private static func timeline(_ source: any MediaByteSource) throws -> GoProGravityTimeline? {
         try GoProMotionReader.read(source)?.gravity
     }
 
@@ -14,7 +15,7 @@ struct GoProGravityReaderTests {
     func sampleTables(wideOffsets: Bool, samplesPerChunk: Int) throws {
         for fixedSize in [false, true] {
             let bytes = GoProStub.fileWithGravity(wideOffsets: wideOffsets, fixedSize: fixedSize, samplesPerChunk: samplesPerChunk)
-            let gravity = try #require(try Self.timeline(SphericalDataSource(bytes)))
+            let gravity = try #require(try Self.timeline(MediaDataSource(bytes)))
             #expect(gravity.samples.map(\.time) == [0, 0.5, 1, 1.5])
             #expect(Approx.equal(gravity.samples[0].down, Vec3(0, -0.6, 0.8), tolerance: 1e-9))
             #expect(Approx.equal(gravity.samples[3].down, Vec3(0.6, -0.8, 0), tolerance: 1e-9))
@@ -29,9 +30,9 @@ struct GoProGravityReaderTests {
         // A 90° rotation around raw GRAV.z turns (0, .6, .8) into (-.6, 0, .8).
         // IORI follows GRAV in the packet: stopping at the first stream loses it.
         let bytes = GoProStub.fileWithGravity(imageOrientation: [7071, 0, 0, 7071])
-        let timeline = try #require(try Self.timeline(SphericalDataSource(bytes)))
+        let timeline = try #require(try Self.timeline(MediaDataSource(bytes)))
         #expect(Approx.equal(try #require(timeline.down(at: 0)), Vec3(-0.6, 0, 0.8), tolerance: 1e-9))
-        let start = try #require(try GoProGravityReader.startDown(SphericalDataSource(bytes)))
+        let start = try #require(try GoProGravityReader.startDown(MediaDataSource(bytes)))
         #expect(Approx.equal(start, Vec3(-0.6, 0, 0.8), tolerance: 1e-9))
     }
 
@@ -48,7 +49,7 @@ struct GoProGravityReaderTests {
     @Test("the probe's start levelling reads the first telemetry packet only and levels the first frame as the timeline does")
     func startOnly() throws {
         let bytes = GoProStub.fileWithGravity(packetCount: 300)
-        let timeline = try #require(try Self.timeline(SphericalDataSource(bytes)))
+        let timeline = try #require(try Self.timeline(MediaDataSource(bytes)))
         let start = RecordingByteSource(bytes)
         let down = try #require(try GoProGravityReader.startDown(start))
         let short = RecordingByteSource(GoProStub.fileWithGravity(packetCount: 2))
@@ -63,12 +64,12 @@ struct GoProGravityReaderTests {
         let tracks = [SphericalProbe.VideoTrack(id: 1, width: 4096, height: 1344), SphericalProbe.VideoTrack(id: 6, width: 4096, height: 1344)]
         let bytes = GoProStub.fileWithGravity(packetCount: 300)
         let request = SphericalProbeRequest(pathExtension: "360", videoTracks: tracks)
-        let layout = try #require(try request.inspect(reading: SphericalDataSource(bytes)).layout)
+        let layout = try #require(try request.inspect(reading: MediaDataSource(bytes)).layout)
         guard case let .goProEAC(geometry, _) = layout else {
             Issue.record("not a GoPro layout")
             return
         }
-        let timeline = try #require(try Self.timeline(SphericalDataSource(bytes)))
+        let timeline = try #require(try Self.timeline(MediaDataSource(bytes)))
         #expect(geometry.startDown == timeline.samples.first?.down)
         #expect(geometry.viewToCamera == timeline.viewToCamera(at: 0))
     }
@@ -77,17 +78,17 @@ struct GoProGravityReaderTests {
     func malformed() throws {
         let bytes = [UInt8](GoProStub.fileWithGravity())
         for count in stride(from: 0, to: bytes.count, by: 13) {
-            let source = SphericalDataSource(Data(bytes.prefix(count)))
+            let source = MediaDataSource(Data(bytes.prefix(count)))
             #expect(try GoProGravityReader.startDown(source) == nil)
             do {
                 let timeline = try Self.timeline(source)
                 #expect(timeline == nil)
-            } catch SphericalMotionReadError.truncatedMoov {
+            } catch MP4ReadError.truncatedMoov {
                 // The full read can report an incomplete sample table.
             }
         }
-        #expect(try GoProGravityReader.startDown(SphericalDataSource(GoProStub.file())) == nil)
-        #expect(try GoProMotionReader.read(SphericalDataSource(GoProStub.file())) == nil)
+        #expect(try GoProGravityReader.startDown(MediaDataSource(GoProStub.file())) == nil)
+        #expect(try GoProMotionReader.read(MediaDataSource(GoProStub.file())) == nil)
         for body in [[UInt8](), Array("GRAV".utf8) + [115, 6, 255, 255], Array("GRAV".utf8) + [115, 6, 0, 1] + [UInt8](repeating: 0, count: 8)] {
             let decoded = GoProGravityReader.vectors(body, range: 0..<body.count, depth: 0)
             #expect(decoded.allSatisfy { $0 == nil })
@@ -102,7 +103,7 @@ struct GoProGravityReaderTests {
         ]
         let moov = MP4Fixture.moov([MP4Fixture.paddedMetadataTrack("gpmd", bulk: MP4SampleTable.maxTrackLength, trackID: 1)])
         let layout = try SphericalProbeRequest(pathExtension: "360", videoTracks: tracks)
-            .inspect(reading: SphericalDataSource(Data(moov))).layout
+            .inspect(reading: MediaDataSource(Data(moov))).layout
         #expect(layout != nil)
         #expect(layout == SphericalProbe.goProLayout(videoTracks: tracks))
     }

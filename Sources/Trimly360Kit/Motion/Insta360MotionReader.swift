@@ -27,6 +27,7 @@
 //  Pure logic: Foundation and simd only.
 //
 
+import TrimlyMediaKit
 import Foundation
 import simd
 
@@ -54,7 +55,7 @@ nonisolated enum Insta360MotionReader {
     private final class SampleWindow {
         struct ShortRead: Error {}
 
-        private let source: SphericalByteSource
+        private let source: MediaByteSource
         private let start: Int64
         let length: Int
         let count: Int
@@ -62,7 +63,7 @@ nonisolated enum Insta360MotionReader {
         private var firstIndex = 0
         private var bytes: [UInt8] = []
 
-        init(source: SphericalByteSource, start: Int64, length: Int, count: Int, chunkSamples: Int) {
+        init(source: MediaByteSource, start: Int64, length: Int, count: Int, chunkSamples: Int) {
             self.source = source
             self.start = start
             self.length = length
@@ -93,7 +94,7 @@ nonisolated enum Insta360MotionReader {
     /// The attitude of the recording `source` holds. `maxImuBytes` and
     /// `chunkSamples` are the limits above; the arguments are for tests.
     static func read(
-        _ source: SphericalByteSource,
+        _ source: MediaByteSource,
         maxImuBytes: Int = Insta360MotionReader.maxImuBytes,
         chunkSamples: Int = Insta360MotionReader.chunkSamples
     ) throws -> SphericalMotionTrack? {

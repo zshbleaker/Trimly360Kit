@@ -23,6 +23,7 @@
 //  Pure logic: Foundation and simd only.
 //
 
+import TrimlyMediaKit
 import Foundation
 import simd
 
@@ -43,7 +44,7 @@ nonisolated enum GoProMotionReader {
 
     /// The attitude and the gravity timeline of the recording, or nil when it
     /// has neither.
-    static func read(_ source: any SphericalByteSource, maximumBytes: Int = maxTelemetryBytes) throws -> Telemetry? {
+    static func read(_ source: any MediaByteSource, maximumBytes: Int = maxTelemetryBytes) throws -> Telemetry? {
         var budget = maximumBytes
         var packets: [MP4SampleTable.Sample] = []
         var isTruncated = false

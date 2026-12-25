@@ -1,13 +1,13 @@
 //
 //  MP4BoxWalker.swift
-//  Trimly360Kit
+//  TrimlyMediaKit
 //
 //  Finds boxes of a file by their headers, so that a reader asks the byte
 //  source for the one box it needs instead of for its whole parent. A moov of
 //  a long recording is megabytes of sample tables, most of them the video
 //  tracks' own; the sv3d probe wants one sample description and the motion
 //  readers one metadata track. Reads go through the same
-//  `SphericalByteSource` as every other probe read, a window at a time, so a
+//  `MediaByteSource` as every other probe read, a window at a time, so a
 //  network file pays one round trip per window and a local one a `pread`.
 //
 //  Pure logic: Foundation only.
@@ -17,48 +17,55 @@ import Foundation
 
 /// A box located by its range in the file: its type, where it starts, the
 /// length of its header and where it ends (clipped to the file).
-nonisolated struct MP4BoxRange: Hashable, Sendable {
-    var type: String
-    var offset: Int64
-    var headerLength: Int
-    var end: Int64
+package nonisolated struct MP4BoxRange: Hashable, Sendable {
+    package init(type: String, offset: Int64, headerLength: Int, end: Int64) {
+        self.type = type
+        self.offset = offset
+        self.headerLength = headerLength
+        self.end = end
+    }
 
-    var size: Int64 { end - offset }
-    var payload: Range<Int64> { (offset + Int64(headerLength))..<end }
+    package var type: String
+    package var offset: Int64
+    package var headerLength: Int
+    package var end: Int64
+
+    package var size: Int64 { end - offset }
+    package var payload: Range<Int64> { (offset + Int64(headerLength))..<end }
 }
 
 /// The boxes that say what a track is, found by header reads alone: the
 /// children of its trak, of its mdia and of its stbl, and the handler and the
 /// sample description among them.
-nonisolated struct MP4TrackBoxes: Sendable {
-    var trak: MP4BoxRange
-    var children: [MP4BoxRange] = []
-    var mediaChildren: [MP4BoxRange] = []
+package nonisolated struct MP4TrackBoxes: Sendable {
+    package var trak: MP4BoxRange
+    package var children: [MP4BoxRange] = []
+    package var mediaChildren: [MP4BoxRange] = []
     /// The stbl, and its children up to the sample description: all a reader
     /// that only tells tracks apart needs (`MP4BoxWalker.children(in:)` lists
     /// the rest).
-    var stbl: MP4BoxRange?
-    var tableChildren: [MP4BoxRange] = []
+    package var stbl: MP4BoxRange?
+    package var tableChildren: [MP4BoxRange] = []
 
-    var hdlr: MP4BoxRange? { mediaChildren.first { $0.type == "hdlr" } }
-    var mdhd: MP4BoxRange? { mediaChildren.first { $0.type == "mdhd" } }
-    var stsd: MP4BoxRange? { tableChildren.first { $0.type == "stsd" } }
+    package var hdlr: MP4BoxRange? { mediaChildren.first { $0.type == "hdlr" } }
+    package var mdhd: MP4BoxRange? { mediaChildren.first { $0.type == "mdhd" } }
+    package var stsd: MP4BoxRange? { tableChildren.first { $0.type == "stsd" } }
 }
 
-nonisolated struct MP4BoxWalker {
+package nonisolated struct MP4BoxWalker {
     /// Bytes read at once for a header: a small box and its neighbours come
     /// out of one read.
-    static let windowLength = 4 * 1024
+    package static let windowLength = 4 * 1024
     /// Most children listed of one box: a camera's moov has about ten tracks.
-    static let maxChildren = 256
+    package static let maxChildren = 256
     private static let maxPrefixChildren = 64
 
-    let source: any SphericalByteSource
+    package let source: any MediaByteSource
     private var window: [UInt8] = []
     private var windowOffset: Int64 = 0
     private var windowReachesEnd = false
 
-    init(source: any SphericalByteSource) {
+    package init(source: any MediaByteSource) {
         self.source = source
     }
 
@@ -67,7 +74,7 @@ nonisolated struct MP4BoxWalker {
     /// that is not printable ASCII) and after `limit` boxes. A box that runs
     /// to the end of the range (size 0) ends it. With `stopAfter`, the walk
     /// ends after the first box of that type: the headers beyond it are not read.
-    mutating func children(in range: Range<Int64>, limit: Int = maxChildren, stopAfter: String? = nil) throws -> [MP4BoxRange] {
+    package mutating func children(in range: Range<Int64>, limit: Int = maxChildren, stopAfter: String? = nil) throws -> [MP4BoxRange] {
         var result: [MP4BoxRange] = []
         let upper = min(range.upperBound, source.length)
         var offset = max(0, range.lowerBound)
@@ -96,7 +103,7 @@ nonisolated struct MP4BoxWalker {
 
     /// The boxes that identify the track `trak`, nothing read but headers
     /// (those of the stbl only as far as its sample description).
-    mutating func trackBoxes(_ trak: MP4BoxRange) throws -> MP4TrackBoxes {
+    package mutating func trackBoxes(_ trak: MP4BoxRange) throws -> MP4TrackBoxes {
         var boxes = MP4TrackBoxes(trak: trak)
         boxes.children = try children(in: trak.payload, limit: Self.maxPrefixChildren)
         guard let mdia = boxes.children.first(where: { $0.type == "mdia" }) else { return boxes }
@@ -111,14 +118,14 @@ nonisolated struct MP4BoxWalker {
 
     /// The whole box, header included, when it is at most `maxBytes` long and
     /// the file has all of it; else nil.
-    mutating func read(_ box: MP4BoxRange, maxBytes: Int) throws -> [UInt8]? {
+    package mutating func read(_ box: MP4BoxRange, maxBytes: Int) throws -> [UInt8]? {
         guard box.size >= 0, box.size <= Int64(maxBytes) else { return nil }
         let result = try bytes(at: box.offset, count: Int(box.size), exact: true)
         return result.count == Int(box.size) ? result : nil
     }
 
     /// The first `count` bytes of `box` (fewer when it is shorter, or the file ends).
-    mutating func prefix(of box: MP4BoxRange, count: Int) throws -> [UInt8] {
+    package mutating func prefix(of box: MP4BoxRange, count: Int) throws -> [UInt8] {
         try bytes(at: box.offset, count: Int(min(box.size, Int64(max(0, count)))), exact: true)
     }
 

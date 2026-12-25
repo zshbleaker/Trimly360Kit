@@ -6,6 +6,7 @@
 //  use, with a plain `import`.
 //
 
+import TrimlyMediaKit
 import AVFoundation
 import Foundation
 import Testing
@@ -23,7 +24,7 @@ private nonisolated final class CameraStore: SphericalCameraCalibrationStore {
 
 struct ProbeAPITests {
     private let picture = [SphericalProbe.VideoTrack(id: 1, width: 3840, height: 1920)]
-    private let nothing = SphericalDataSource(Data())
+    private let nothing = MediaDataSource(Data())
 
     /// Every outcome a caller has to tell apart, without a default case.
     private func describe(_ inspection: SphericalInspection) -> String {
@@ -58,7 +59,7 @@ struct ProbeAPITests {
     @Test func aStitchedVideoWithoutAFileName() throws {
         let tag = SphericalVideoMetadataWriter.sv3dBox(bounds: .full, tool: "Example")
         let request = SphericalProbeRequest(videoTracks: picture)
-        let inspection = try request.inspect(reading: SphericalDataSource(SyntheticMP4.file(metadata: tag)))
+        let inspection = try request.inspect(reading: MediaDataSource(SyntheticMP4.file(metadata: tag)))
         #expect(describe(inspection) == "sphere")
         #expect(inspection.layout == .equirectangular(.full))
         #expect(inspection.metadata?.projection == .equirectangular(.full))
@@ -73,14 +74,14 @@ struct ProbeAPITests {
 
     @Test func whyThereIsNoLayout() throws {
         #expect(try describe(SphericalProbeRequest(videoTracks: []).inspect(reading: nothing)) == "no video")
-        let flat = SphericalDataSource(SyntheticMP4.file())
+        let flat = MediaDataSource(SyntheticMP4.file())
         #expect(try describe(SphericalProbeRequest(pathExtension: "mp4", videoTracks: picture).inspect(reading: flat)) == "flat")
         #expect(try describe(SphericalProbeRequest(pathExtension: "360", videoTracks: picture).inspect(reading: nothing)) == "track layout")
         let stereo = SphericalVideoMetadataWriter.st3dBox(stereo: .topBottom) + SphericalVideoMetadataWriter.sv3dBox(bounds: .full, tool: "")
-        let packed = try SphericalProbeRequest(videoTracks: picture).inspect(reading: SphericalDataSource(SyntheticMP4.file(metadata: stereo)))
+        let packed = try SphericalProbeRequest(videoTracks: picture).inspect(reading: MediaDataSource(SyntheticMP4.file(metadata: stereo)))
         #expect(describe(packed) == "stereo")
         #expect(packed.metadata?.stereo == .topBottom)
-        #expect(throws: SphericalInputError.invalidTracks) {
+        #expect(throws: MediaInputError.invalidTracks) {
             _ = try SphericalProbeRequest(videoTracks: picture + picture).inspect(reading: nothing)
         }
     }
@@ -191,8 +192,8 @@ struct ProbeAPITests {
     }
 
     @Test func filesAndAssets() async throws {
-        #expect(SphericalFileExtensions.isRaw360(pathExtension: "INSV"))
-        #expect(SphericalFileExtensions.raw.contains("osv"))
+        #expect(CameraFileExtensions.isRaw360(pathExtension: "INSV"))
+        #expect(CameraFileExtensions.raw.contains("osv"))
         #expect(!SphericalAssetProbe.assetOptions(pathExtension: "osv").isEmpty)
         #expect(SphericalAssetProbe.assetOptions(pathExtension: "mp4").isEmpty)
         // No container with this extension can be a 360° video: the asset is not touched.

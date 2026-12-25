@@ -12,6 +12,7 @@
 //  was probed.
 //
 
+import TrimlyMediaKit
 import Foundation
 
 /// What probing one file found. An immutable value that keeps no file open.
@@ -50,7 +51,7 @@ public nonisolated struct SphericalInspection: Sendable {
     /// The raw format the file extension chose. It says which rules were
     /// applied, not which camera recorded the file. Nil for any other file.
     public var rawFormatHint: RawSphericalFormat? {
-        request.flatMap { SphericalFileExtensions.rawFormat(pathExtension: $0.pathExtension) }
+        request.flatMap { CameraFileExtensions.rawFormat(pathExtension: $0.pathExtension) }
     }
 }
 

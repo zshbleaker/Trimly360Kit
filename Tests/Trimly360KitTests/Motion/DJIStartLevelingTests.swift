@@ -8,6 +8,7 @@
 //  camera is a no-op.
 //
 
+import TrimlyMediaKit
 import Foundation
 import simd
 import Testing
@@ -36,27 +37,27 @@ struct DJIStartLevelingTests {
     private enum LayoutError: Error { case notDualFisheye }
 
     private static func probe(_ data: Data) throws -> LensCalibration {
-        try calibration(SphericalProbeRequest(pathExtension: "osv", videoTracks: tracks).inspect(reading: SphericalDataSource(data)).layout)
+        try calibration(SphericalProbeRequest(pathExtension: "osv", videoTracks: tracks).inspect(reading: MediaDataSource(data)).layout)
     }
 
     // MARK: - The reader
 
     @Test("the first frame's attitude gives gravity in the IMU frame, the header sample skipped")
     func startDown() throws {
-        #expect(Approx.equal(try #require(try DJIMotionReader.startDown(SphericalDataSource(DJIOSVStub.recording([simd_quatd(ix: 0, iy: 0, iz: 0, r: 1)])))),
+        #expect(Approx.equal(try #require(try DJIMotionReader.startDown(MediaDataSource(DJIOSVStub.recording([simd_quatd(ix: 0, iy: 0, iz: 0, r: 1)])))),
                              Vec3(0, 0, -1), tolerance: 1e-6))
         // A camera pitched 30° about y: world down seen from the body is (sin θ, 0, −cos θ).
-        let tilted = try #require(try DJIMotionReader.startDown(SphericalDataSource(DJIOSVStub.recording([Self.pitched(30), Self.pitched(60)]))))
+        let tilted = try #require(try DJIMotionReader.startDown(MediaDataSource(DJIOSVStub.recording([Self.pitched(30), Self.pitched(60)]))))
         #expect(Approx.equal(tilted, Vec3(sin(30 * Self.degree), 0, -cos(30 * Self.degree)), tolerance: 1e-6))
     }
 
     @Test("a frame without an attitude is passed over; no attitude, no djmd track and no file are no gravity")
     func startDownMissing() throws {
-        let second = try #require(try DJIMotionReader.startDown(SphericalDataSource(DJIOSVStub.recording([nil, Self.pitched(30)]))))
+        let second = try #require(try DJIMotionReader.startDown(MediaDataSource(DJIOSVStub.recording([nil, Self.pitched(30)]))))
         #expect(Approx.equal(second, Vec3(0.5, 0, -cos(30 * Self.degree)), tolerance: 1e-6))
-        #expect(try DJIMotionReader.startDown(SphericalDataSource(DJIOSVStub.recording([nil, nil]))) == nil)
-        #expect(try DJIMotionReader.startDown(SphericalDataSource(DJIOSVStub.osvFile())) == nil)
-        #expect(try DJIMotionReader.startDown(SphericalDataSource(Data(MP4Fixture.zeros(256)))) == nil)
+        #expect(try DJIMotionReader.startDown(MediaDataSource(DJIOSVStub.recording([nil, nil]))) == nil)
+        #expect(try DJIMotionReader.startDown(MediaDataSource(DJIOSVStub.osvFile())) == nil)
+        #expect(try DJIMotionReader.startDown(MediaDataSource(Data(MP4Fixture.zeros(256)))) == nil)
     }
 
     @Test("one sample is read of a long recording, not its telemetry")

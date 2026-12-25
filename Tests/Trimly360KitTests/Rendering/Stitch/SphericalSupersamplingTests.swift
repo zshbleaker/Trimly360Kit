@@ -9,6 +9,7 @@
 //  not.
 //
 
+import TrimlyMediaKit
 import CoreImage
 import CoreVideo
 import Foundation

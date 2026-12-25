@@ -6,13 +6,14 @@
 //  around a read that is under way.
 //
 
+import TrimlyMediaKit
 import Foundation
 import Synchronization
 import Testing
 @testable import Trimly360Kit
 
 /// Passes the reads of another source through a gate the test opens and closes.
-nonisolated final class GatedSource: SphericalByteSource {
+nonisolated final class GatedSource: MediaByteSource {
     /// Blocks the threads that pass while it is closed.
     final class Gate: Sendable {
         private struct State {
@@ -46,15 +47,15 @@ nonisolated final class GatedSource: SphericalByteSource {
         }
     }
 
-    private let base: any SphericalByteSource
+    private let base: any MediaByteSource
     private let gate: Gate
 
-    init(_ base: any SphericalByteSource, gate: Gate) {
+    init(_ base: any MediaByteSource, gate: Gate) {
         self.base = base
         self.gate = gate
     }
 
-    convenience init(_ data: Data) { self.init(SphericalDataSource(data), gate: Gate()) }
+    convenience init(_ data: Data) { self.init(MediaDataSource(data), gate: Gate()) }
 
     var length: Int64 { base.length }
     var isWaiting: Bool { gate.isWaiting }

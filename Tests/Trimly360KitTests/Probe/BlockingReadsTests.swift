@@ -6,6 +6,7 @@
 //  gets, on queues of the tests' own.
 //
 
+import TrimlyMediaKit
 import Foundation
 import Synchronization
 import Testing
@@ -22,7 +23,7 @@ struct BlockingReadsTests {
     @Test func aVideoIsReadOnTheLibrarysQueue() async throws {
         let data = PlayableMovie.insta360()
         let file = try TemporaryFile(data, extension: "insv")
-        let source = QueueCheckingSource(base: SphericalDataSource(data))
+        let source = QueueCheckingSource(base: MediaDataSource(data))
         let video = try await SphericalVideo.open(file.url) { _ in source }
         #expect(try await video.loadMotion() != nil)
         #expect(source.counts.withLock { $0.elsewhere } == 0)
@@ -102,11 +103,11 @@ private nonisolated final class Flag: Sendable {
 }
 
 /// Counts the reads that come from the library's queue, and any others.
-private nonisolated final class QueueCheckingSource: SphericalByteSource {
-    let base: SphericalDataSource
+private nonisolated final class QueueCheckingSource: MediaByteSource {
+    let base: MediaDataSource
     let counts = Mutex((onQueue: 0, elsewhere: 0))
 
-    init(base: SphericalDataSource) { self.base = base }
+    init(base: MediaDataSource) { self.base = base }
     var length: Int64 { base.length }
 
     func read(at offset: Int64, count: Int) throws -> Data {

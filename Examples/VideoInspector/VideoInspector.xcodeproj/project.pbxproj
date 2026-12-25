@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		B10000000000000000000101 /* Trimly360Kit in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000601 /* Trimly360Kit */; };
+		B10000000000000000000103 /* TrimlyMediaKit in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000602 /* TrimlyMediaKit */; };
 		B10000000000000000000102 /* Trimly360Kit in Embed Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000601 /* Trimly360Kit */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -46,6 +47,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				B10000000000000000000101 /* Trimly360Kit in Frameworks */,
+				B10000000000000000000103 /* TrimlyMediaKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -93,6 +95,7 @@
 			name = VideoInspector;
 			packageProductDependencies = (
 				B10000000000000000000601 /* Trimly360Kit */,
+				B10000000000000000000602 /* TrimlyMediaKit */,
 			);
 			productName = VideoInspector;
 			productReference = B10000000000000000000201 /* VideoInspector.app */;
@@ -282,6 +285,10 @@
 		B10000000000000000000601 /* Trimly360Kit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = Trimly360Kit;
+		};
+		B10000000000000000000602 /* TrimlyMediaKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TrimlyMediaKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

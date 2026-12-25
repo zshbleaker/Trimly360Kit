@@ -1,6 +1,6 @@
 //
 //  GoProColorProfile.swift
-//  Trimly360Kit
+//  TrimlyMediaKit
 //
 //  Whether a GoPro recording is log, and which. The `GPMF` atom of the movie's
 //  user data has a "Global Settings" device (`DVID` 1) with the camera's name
@@ -33,7 +33,7 @@ public nonisolated struct GoProColorProfile: Equatable, Sendable {
     /// The curve it recorded with.
     public let curve: Curve
 
-    init(camera: String, curve: Curve) {
+    package init(camera: String, curve: Curve) {
         self.camera = camera
         self.curve = curve
     }

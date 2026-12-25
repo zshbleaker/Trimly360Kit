@@ -7,6 +7,7 @@
 //  Rec. 709). Values measured on real files are listed in the reader's header.
 //
 
+import TrimlyMediaKit
 import Foundation
 import Testing
 @testable import Trimly360Kit
@@ -27,7 +28,7 @@ struct Insta360ColorProfileTests {
     }
 
     private static func read(_ metadata: [UInt8]) throws -> Insta360ColorProfile? {
-        try Insta360ColorProfile.recording(SphericalDataSource(Data(MP4Fixture.zeros(64) + pb.indexedTail(metadata: metadata)))).color
+        try Insta360ColorProfile.recording(MediaDataSource(Data(MP4Fixture.zeros(64) + pb.indexedTail(metadata: metadata)))).color
     }
 
     @Test("I-Log is read with the camera that recorded it, from either trailer layout")
@@ -35,7 +36,7 @@ struct Insta360ColorProfileTests {
         let metadata = Self.metadata(gamma: ["I_Log"])
         #expect(try Self.read(metadata) == Insta360ColorProfile(camera: "Insta360 X5"))
         let walked = Self.pb.file([Self.pb.record(1, metadata, format: 1), Self.pb.record(2, [1, 2, 3])])
-        #expect(try Insta360ColorProfile.recording(SphericalDataSource(walked)).color == Insta360ColorProfile(camera: "Insta360 X5"))
+        #expect(try Insta360ColorProfile.recording(MediaDataSource(walked)).color == Insta360ColorProfile(camera: "Insta360 X5"))
         #expect(try Self.read(Self.metadata(model: "Insta360 GO Ultra", gamma: ["I_Log\0\0"]))?.camera == "Insta360 GO Ultra")
     }
 
@@ -87,14 +88,14 @@ struct Insta360ColorProfileTests {
         let source = CountingSource(data: Data(MP4Fixture.zeros(512 * 1024)))
         #expect(try Insta360ColorProfile.recording(source).color == nil)
         #expect(source.reads.value == [Self.tailBytes])
-        #expect(try Insta360ColorProfile.recording(SphericalDataSource(Data())).color == nil)
+        #expect(try Insta360ColorProfile.recording(MediaDataSource(Data())).color == nil)
     }
 
     @Test("a damaged metadata record is no profile")
     func damaged() throws {
         let metadata = Self.metadata(gamma: ["I_Log"])
         let badFooter = Data(Self.pb.indexedTail(metadata: metadata, badMetadataFooter: true))
-        #expect(try Insta360ColorProfile.recording(SphericalDataSource(badFooter)).color == nil)
+        #expect(try Insta360ColorProfile.recording(MediaDataSource(badFooter)).color == nil)
         #expect(try Self.read([0x12, 0xFF]) == nil)
         // Cut before the mode.
         #expect(try Self.read(Array(Self.metadata(gamma: ["I_Log"]).prefix(30))) == nil)
@@ -104,13 +105,13 @@ struct Insta360ColorProfileTests {
 
     private nonisolated final class Reads: @unchecked Sendable { var value: [Int] = [] }
 
-    private nonisolated struct CountingSource: SphericalByteSource {
+    private nonisolated struct CountingSource: MediaByteSource {
         let data: Data
         let reads = Reads()
         var length: Int64 { Int64(data.count) }
         func read(at offset: Int64, count: Int) throws -> Data {
             reads.value.append(count)
-            return try SphericalDataSource(data).read(at: offset, count: count)
+            return try MediaDataSource(data).read(at: offset, count: count)
         }
     }
 }

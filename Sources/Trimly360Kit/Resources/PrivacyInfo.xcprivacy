@@ -11,20 +11,6 @@
 	<key>NSPrivacyAccessedAPITypes</key>
 	<array>
 		<!--
-			LocalSphericalByteSource asks fstat for the size of a file the app opens with it. The
-			file is in the app's container (C617.1) or one the person gave the app access to
-			(3B52.1). No timestamp is read.
-		-->
-		<dict>
-			<key>NSPrivacyAccessedAPIType</key>
-			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
-			<key>NSPrivacyAccessedAPITypeReasons</key>
-			<array>
-				<string>3B52.1</string>
-				<string>C617.1</string>
-			</array>
-		</dict>
-		<!--
 			The preview measures the time between its own refreshes, and how long a draw takes, with
 			the system uptime.
 		-->

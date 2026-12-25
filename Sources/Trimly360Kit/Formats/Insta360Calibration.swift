@@ -20,6 +20,7 @@
 //  the sensor window of a video (field 27) on top.
 //
 
+import TrimlyMediaKit
 import Foundation
 
 nonisolated enum Insta360Calibration {

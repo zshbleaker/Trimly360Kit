@@ -69,7 +69,7 @@ every n-th frame is read instead.
 
 ## The byte source
 
-A ``SphericalByteSource`` has a `length` and a blocking `read(at:count:)`.
+A `MediaByteSource` has a `length` and a blocking `read(at:count:)`.
 
 - Offsets are from the start of the container. Length and content do not change
   while the library reads.
@@ -87,7 +87,7 @@ blocking work, not on the main thread or in Swift's cooperative pool.
 ```swift
 /// A container that a server hands out in ranges. `fetch` is yours: it blocks
 /// until it has the bytes, and throws when it cannot get them.
-struct RemoteSource: SphericalByteSource {
+struct RemoteSource: MediaByteSource {
     let length: Int64
     let fetch: @Sendable (Range<Int64>) throws -> Data
 
@@ -113,7 +113,7 @@ struct StoredProbe: Codable {
 /// The stored layout while the tracks and declarations are still the same, else
 /// a new one.
 func layout(
-    for request: SphericalProbeRequest, stored: inout StoredProbe?, reading source: any SphericalByteSource
+    for request: SphericalProbeRequest, stored: inout StoredProbe?, reading source: any MediaByteSource
 ) throws -> SphericalLayout? {
     if let stored, stored.request == request { return stored.layout }
     let inspection = try request.inspect(reading: source)
@@ -136,11 +136,11 @@ delivers a result after that; a read that has begun ends first. `inspect` and
 
 | Error | When |
 |---|---|
-| ``SphericalInputError`` | a call was wrong: a URL that is not a file, tracks no file could have |
-| ``SphericalMotionReadError`` | the telemetry is there but cannot be read |
+| `MediaInputError` | a call was wrong: a URL that is not a file, tracks no file could have |
+| `MP4ReadError` | the telemetry is there but cannot be read |
 | ``SphericalCompositionError`` | no composition can be made: a track is missing, or the device cannot run the kernels |
 | ``SphericalCompositorError`` | a frame could not be drawn; it is the error of the player item, reader or export session |
-| ``SphericalMetadataWriteError`` | a file cannot be tagged |
+| `MP4WriteError` | a file cannot be tagged |
 | `POSIXError`, errors of AVFoundation | a file cannot be read |
 
 They are described in English for logs and are no `LocalizedError`:
@@ -150,11 +150,11 @@ They are described in English for logs and are no `LocalizedError`:
 func explain(_ error: any Error) -> String {
     switch error {
     case is CancellationError: "cancelled"
-    case let error as SphericalInputError: "wrong input: \(error)"
-    case let error as SphericalMotionReadError: error.description
+    case let error as MediaInputError: "wrong input: \(error)"
+    case let error as MP4ReadError: error.description
     case let error as SphericalCompositionError: error.description
     case let error as SphericalCompositorError: error.description
-    case let error as SphericalMetadataWriteError: "cannot be tagged: \(error)"
+    case let error as MP4WriteError: "cannot be tagged: \(error)"
     default: error.localizedDescription
     }
 }

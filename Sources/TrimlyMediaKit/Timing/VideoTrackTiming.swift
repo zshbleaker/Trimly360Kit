@@ -1,15 +1,15 @@
 //
-//  SphericalFrameTiming.swift
-//  Trimly360Kit
+//  VideoTrackTiming.swift
+//  TrimlyMediaKit
 //
-//  The frame duration a composition of a lens track is given.
+//  The frame duration a composition of a video track is given.
 //
 
 import AVFoundation
 import CoreMedia
 import Dispatch
 
-nonisolated enum SphericalFrameTiming {
+public nonisolated enum VideoTrackTiming {
     /// The regular frame duration of `track`, nil when nothing says it.
     ///
     /// The track's shortest duration is an exact fraction (1001/30000), so it
@@ -17,7 +17,7 @@ nonisolated enum SphericalFrameTiming {
     /// a few milliseconds, and a composition at that rate has hundreds of
     /// frames a second. A duration under half the average is therefore not
     /// believed, and the most common one of the first samples is taken.
-    static func frameDuration(of track: AVAssetTrack) async -> CMTime? {
+    public static func frameDuration(of track: AVAssetTrack) async -> CMTime? {
         let shortest = try? await track.load(.minFrameDuration)
         let rate = try? await track.load(.nominalFrameRate)
         var samples: [CMTime] = []
@@ -35,7 +35,7 @@ nonisolated enum SphericalFrameTiming {
         return frameDuration(shortest: shortest, rate: rate, samples: samples)
     }
 
-    static func frameDuration(shortest: CMTime?, rate: Float?, samples: [CMTime]) -> CMTime? {
+    package static func frameDuration(shortest: CMTime?, rate: Float?, samples: [CMTime]) -> CMTime? {
         if let shortest, isRegular(shortest, rate: rate) { return shortest }
         var counts: [CMTime: Int] = [:]
         for sample in samples where isUsable(sample) { counts[sample, default: 0] += 1 }

@@ -8,6 +8,7 @@
 //  theirs to set.
 //
 
+import TrimlyMediaKit
 import Foundation
 import simd
 import Testing
@@ -39,8 +40,8 @@ struct SphericalCutShortReadTests {
 
     @Test("an Insta360's attitude")
     func insta360() throws {
-        let cut = try #require(try Insta360MotionReader.read(SphericalDataSource(Self.insta360(imuSamples: 1000)), maxImuBytes: 400 * 20))
-        let short = try #require(try Insta360MotionReader.read(SphericalDataSource(Self.insta360(imuSamples: 400))))
+        let cut = try #require(try Insta360MotionReader.read(MediaDataSource(Self.insta360(imuSamples: 1000)), maxImuBytes: 400 * 20))
+        let short = try #require(try Insta360MotionReader.read(MediaDataSource(Self.insta360(imuSamples: 400))))
         #expect(cut.isTruncated && !short.isTruncated)
         let expected = SphericalMotionTrack(samples: short.samples, worldDown: short.worldDown, isTruncated: true)
         #expect(SphericalMotionData(track: cut) == SphericalMotionData(track: expected))
@@ -48,8 +49,8 @@ struct SphericalCutShortReadTests {
 
     @Test("a GoPro's attitude and gravity")
     func goPro() throws {
-        func file(_ packets: Int) -> SphericalDataSource {
-            SphericalDataSource(GoProStub.fileWithGravity(packetCount: packets, cameraOrientation: true))
+        func file(_ packets: Int) -> MediaDataSource {
+            MediaDataSource(GoProStub.fileWithGravity(packetCount: packets, cameraOrientation: true))
         }
         let cut = try #require(try GoProMotionReader.read(file(6), maximumBytes: 300))
         let short = try #require(try GoProMotionReader.read(file(3)))

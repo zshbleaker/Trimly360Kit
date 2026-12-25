@@ -7,13 +7,14 @@
 //  file, so the tests count and size the reads), and tolerant comparisons.
 //
 
+import TrimlyMediaKit
 import Foundation
 import Testing
 @testable import Trimly360Kit
 
 /// Reads a file as a local file or an HTTP server answering range requests
 /// does: fewer bytes at the end, none past it. Records each read.
-nonisolated final class RecordingByteSource: SphericalByteSource, @unchecked Sendable {
+nonisolated final class RecordingByteSource: MediaByteSource, @unchecked Sendable {
     let data: Data
     private let lock = NSLock()
     private var recorded: [(offset: Int64, count: Int)] = []
@@ -44,12 +45,12 @@ nonisolated final class RecordingByteSource: SphericalByteSource, @unchecked Sen
 }
 
 /// Counts the batched reads a reader makes, and how many ranges each asks for.
-nonisolated final class BatchRecordingSource: SphericalByteSource, @unchecked Sendable {
-    private let base: SphericalDataSource
+nonisolated final class BatchRecordingSource: MediaByteSource, @unchecked Sendable {
+    private let base: MediaDataSource
     private let lock = NSLock()
     private var recorded: [Int] = []
 
-    init(_ data: Data) { base = SphericalDataSource(data) }
+    init(_ data: Data) { base = MediaDataSource(data) }
     var length: Int64 { base.length }
     var batches: [Int] { lock.withLock { recorded } }
 

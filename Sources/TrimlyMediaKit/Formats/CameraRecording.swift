@@ -1,6 +1,6 @@
 //
 //  CameraRecording.swift
-//  Trimly360Kit
+//  TrimlyMediaKit
 //
 //  The answer of the three colour profile readers, which find the camera in the
 //  bytes they read anyway.
@@ -14,7 +14,7 @@ public nonisolated struct CameraRecording<Color: Sendable>: Sendable {
     /// does not say.
     public let color: Color?
 
-    init(body: CameraBody? = nil, color: Color? = nil) {
+    package init(body: CameraBody? = nil, color: Color? = nil) {
         self.body = body
         self.color = color
     }

@@ -9,6 +9,7 @@
 //  parent box size on the way down.
 //
 
+import TrimlyMediaKit
 import Foundation
 import Testing
 @testable import Trimly360Kit
@@ -88,15 +89,15 @@ struct SphericalVideoMetadataTests {
     @Test("lists the top-level boxes, stopping at a bare trailer")
     func topLevelBoxes() throws {
         let file = DJIOSVStub.osvFile()
-        let boxes = try SphericalVideoMetadataReader.topLevelBoxes(RecordingByteSource(file))
+        let boxes = try MP4Container.topLevelBoxes(RecordingByteSource(file))
         #expect(boxes.map(\.type) == ["ftyp", "mdat", "moov", "camd"])
         #expect(boxes[0].offset == 0 && boxes[0].headerLength == 8)
         #expect(boxes.last?.size.map { $0 + boxes.last!.offset } == Int64(file.count))
 
         let x3 = Insta360Stub.x3Video()
-        #expect(try SphericalVideoMetadataReader.topLevelBoxes(RecordingByteSource(x3)).map(\.type) == ["ftyp", "mdat", "moov"])
+        #expect(try MP4Container.topLevelBoxes(RecordingByteSource(x3)).map(\.type) == ["ftyp", "mdat", "moov"])
         let large = Data(M.ftyp + M.largeBox("mdat", M.zeros(100)))
-        let largeBoxes = try SphericalVideoMetadataReader.topLevelBoxes(RecordingByteSource(large))
+        let largeBoxes = try MP4Container.topLevelBoxes(RecordingByteSource(large))
         #expect(largeBoxes.count == 2 && largeBoxes[1].headerLength == 16 && largeBoxes[1].size == 116)
     }
 
@@ -111,7 +112,7 @@ struct SphericalVideoMetadataTests {
 
         let injected = try SphericalVideoMetadataWriter.injecting(into: file, bounds: bounds, stereo: .mono, tool: "Example Tool")
         // The bytes before moov are untouched, mdat included
-        let moovOffset = try #require(try SphericalVideoMetadataReader.topLevelBoxes(RecordingByteSource(file)).first { $0.type == "moov" }?.offset)
+        let moovOffset = try #require(try MP4Container.topLevelBoxes(RecordingByteSource(file)).first { $0.type == "moov" }?.offset)
         #expect(injected.prefix(Int(moovOffset)) == file.prefix(Int(moovOffset)))
         let addedLength = injected.count - file.count
         #expect(addedLength == SphericalVideoMetadataWriter.st3dBox(stereo: .mono).count + SphericalVideoMetadataWriter.sv3dBox(bounds: bounds, tool: "Example Tool").count)
@@ -119,8 +120,8 @@ struct SphericalVideoMetadataTests {
         // It reads back, and every box on the path grew by the same amount
         let metadata = try #require(read(injected).0)
         #expect(metadata.stereo == .mono && metadata.projection == .equirectangular(.full))
-        let before = try SphericalVideoMetadataReader.topLevelBoxes(RecordingByteSource(file))
-        let after = try SphericalVideoMetadataReader.topLevelBoxes(RecordingByteSource(injected))
+        let before = try MP4Container.topLevelBoxes(RecordingByteSource(file))
+        let after = try MP4Container.topLevelBoxes(RecordingByteSource(injected))
         #expect(after.map(\.type) == before.map(\.type))
         #expect(zip(before, after).allSatisfy { $0.type != "moov" ? $0.size == $1.size : $1.size == $0.size! + Int64(addedLength) })
 
@@ -135,8 +136,8 @@ struct SphericalVideoMetadataTests {
     func injectMoovOnly() throws {
         let track = M.videoTrack([M.box("pasp", M.zeros(8))], width: 7680, height: 3840, config: M.hvcC(), trackID: 1, handlerType: "vide")
         let file = M.file(M.moov([track]), moovAtEnd: true)
-        let boxes = try SphericalVideoMetadataReader.topLevelBoxes(RecordingByteSource(file))
-        let moov = try SphericalVideoMetadataWriter.rewritableMoov(in: boxes, fileLength: Int64(file.count))
+        let boxes = try MP4Container.topLevelBoxes(RecordingByteSource(file))
+        let moov = try MP4Container.rewritableMoov(in: boxes, fileLength: Int64(file.count))
         #expect(moov.type == "moov")
         let end = Int(moov.offset + moov.size!)
         let rewritten = try SphericalVideoMetadataWriter.injecting(intoMoovBox: file.subdata(in: Int(moov.offset)..<end), bounds: .full, stereo: .mono, tool: "Example Tool")
@@ -144,8 +145,8 @@ struct SphericalVideoMetadataTests {
         #expect(file.prefix(Int(moov.offset)) + rewritten + file.suffix(from: end) == whole)
 
         let streaming = M.file(M.moov([track]), moovAtEnd: false)
-        #expect(throws: SphericalMetadataWriteError.moovBeforeMediaData) {
-            try SphericalVideoMetadataWriter.rewritableMoov(in: SphericalVideoMetadataReader.topLevelBoxes(RecordingByteSource(streaming)), fileLength: Int64(streaming.count))
+        #expect(throws: MP4WriteError.moovBeforeMediaData) {
+            try MP4Container.rewritableMoov(in: MP4Container.topLevelBoxes(RecordingByteSource(streaming)), fileLength: Int64(streaming.count))
         }
     }
 
@@ -153,15 +154,15 @@ struct SphericalVideoMetadataTests {
     func injectRefusals() throws {
         let track = M.videoTrack([], width: 1920, height: 960, config: M.hvcC(), trackID: 1, handlerType: "vide")
         let streaming = M.file(M.moov([track]), moovAtEnd: false)
-        #expect(throws: SphericalMetadataWriteError.moovBeforeMediaData) {
+        #expect(throws: MP4WriteError.moovBeforeMediaData) {
             try SphericalVideoMetadataWriter.injecting(into: streaming, bounds: .full, stereo: .mono, tool: "Example Tool")
         }
         let tagged = M.file(M.moov([M.videoTrack([M.sv3dEquirectangular()], width: 1920, height: 960, config: M.hvcC(), trackID: 1, handlerType: "vide")]), moovAtEnd: true)
-        #expect(throws: SphericalMetadataWriteError.alreadyTagged) {
+        #expect(throws: MP4WriteError.alreadyTagged) {
             try SphericalVideoMetadataWriter.injecting(into: tagged, bounds: .full, stereo: .mono, tool: "Example Tool")
         }
         let audioOnly = M.file(M.moov([M.audioTrack(trackID: 1, handlerType: "soun")]), moovAtEnd: true)
-        #expect(throws: SphericalMetadataWriteError.noVisualSampleEntry) {
+        #expect(throws: MP4WriteError.noVisualSampleEntry) {
             try SphericalVideoMetadataWriter.injecting(into: audioOnly, bounds: .full, stereo: .mono, tool: "Example Tool")
         }
     }

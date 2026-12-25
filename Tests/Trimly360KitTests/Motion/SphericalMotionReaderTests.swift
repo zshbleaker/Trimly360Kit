@@ -7,6 +7,7 @@
 //  per-frame djmd attitude.
 //
 
+import TrimlyMediaKit
 import Foundation
 import simd
 import Testing
@@ -50,7 +51,7 @@ struct SphericalMotionReaderTests {
 
     @Test("an Insta360 IMU integrates on the video's clock, about the body axis its gyroscope names")
     func insta360() throws {
-        let track = try #require(try Insta360MotionReader.read(SphericalDataSource(Self.insta360File())))
+        let track = try #require(try Insta360MotionReader.read(MediaDataSource(Self.insta360File())))
         let rate = 1475.0 / 32768 * 2000
         #expect(Approx.equal(track.startTime, 0.0028, tolerance: 1e-9))
         // IMU x is body x: the gyroscope turns the camera about it, gravity stays on it.
@@ -67,7 +68,7 @@ struct SphericalMotionReaderTests {
     func insta360FirstFrameField() throws {
         let firstFrame = 1_000_000 + 33_333 * 3
         let file = Self.insta360File(firstFrameTime: firstFrame)
-        let track = try #require(try Insta360MotionReader.read(SphericalDataSource(file)))
+        let track = try #require(try Insta360MotionReader.read(MediaDataSource(file)))
         let rate = 1475.0 / 32768 * 2000
         #expect(Approx.equal(track.startTime, Double(1_002_800 - firstFrame) * 1e-6, tolerance: 1e-9))
         let turned = track.rotation(at: Double(1_002_800 + 1_000_000 - firstFrame) * 1e-6)
@@ -77,13 +78,13 @@ struct SphericalMotionReaderTests {
     @Test("a field 24 outside the frames' times is not believed")
     func insta360FirstFrameFieldOutOfRange() throws {
         let file = Self.insta360File(firstFrameTime: 9_000_000)
-        let track = try #require(try Insta360MotionReader.read(SphericalDataSource(file)))
+        let track = try #require(try Insta360MotionReader.read(MediaDataSource(file)))
         #expect(Approx.equal(track.startTime, 0.0028, tolerance: 1e-9))
     }
 
     @Test("without the frames' times, an Insta360's IMU starts the clock")
     func insta360WithoutFrameTimes() throws {
-        let track = try #require(try Insta360MotionReader.read(SphericalDataSource(Self.insta360File(withFrameTimes: false))))
+        let track = try #require(try Insta360MotionReader.read(MediaDataSource(Self.insta360File(withFrameTimes: false))))
         #expect(track.startTime == 0)
     }
 
@@ -97,16 +98,16 @@ struct SphericalMotionReaderTests {
 
     @Test("no trailer, or a trailer without an IMU record, has no motion")
     func insta360Missing() throws {
-        #expect(try Insta360MotionReader.read(SphericalDataSource(Data(MP4Fixture.zeros(512)))) == nil)
+        #expect(try Insta360MotionReader.read(MediaDataSource(Data(MP4Fixture.zeros(512)))) == nil)
         let bare = Insta360Stub.indexedTail(metadata: Insta360Stub.x5Metadata())
-        #expect(try Insta360MotionReader.read(SphericalDataSource(Data(MP4Fixture.zeros(64) + bare))) == nil)
+        #expect(try Insta360MotionReader.read(MediaDataSource(Data(MP4Fixture.zeros(64) + bare))) == nil)
     }
 
     // MARK: - GoPro
 
     @Test("a GoPro's CORI takes the world into the camera; its attitude is the inverse, on every frame")
     func goPro() throws {
-        let track = try #require(try GoProMotionReader.read(SphericalDataSource(GoProStub.turningFile()))?.attitude)
+        let track = try #require(try GoProMotionReader.read(MediaDataSource(GoProStub.turningFile()))?.attitude)
         #expect(track.samples.map(\.time) == [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75])
         #expect(Self.angle(track.rotation(at: 1.25), Mat3.rotationZ(-25 * Self.degree)) < 0.05)
         #expect(Approx.equal(track.worldDown, Vec3(0, 1, 0), tolerance: 1e-3))
@@ -153,7 +154,7 @@ struct SphericalMotionReaderTests {
 
     @Test("an Osmo 360's attitude is read frame by frame, w first, its header skipped")
     func dji() throws {
-        let track = try #require(try DJIMotionReader.read(SphericalDataSource(Self.djiFile())))
+        let track = try #require(try DJIMotionReader.read(MediaDataSource(Self.djiFile())))
         #expect(track.samples.count == 6)
         #expect(Approx.equal(track.startTime, 0.02, tolerance: 1e-12))
         #expect(Self.angle(track.rotation(at: 0.06), Mat3.rotationZ(0.3)) < 1e-4)
@@ -161,12 +162,12 @@ struct SphericalMotionReaderTests {
     }
 
     /// Counts the reads a reader makes one at a time against those it batches.
-    nonisolated private final class BatchCountingSource: SphericalByteSource, @unchecked Sendable {
-        let base: SphericalDataSource
+    nonisolated private final class BatchCountingSource: MediaByteSource, @unchecked Sendable {
+        let base: MediaDataSource
         private let lock = NSLock()
         private var singles: [Int] = []
         private var batches: [Int] = []
-        init(_ data: Data) { base = SphericalDataSource(data) }
+        init(_ data: Data) { base = MediaDataSource(data) }
         var length: Int64 { base.length }
         var singleReadSizes: [Int] { lock.withLock { singles } }
         var batchSizes: [Int] { lock.withLock { batches } }
@@ -193,13 +194,13 @@ struct SphericalMotionReaderTests {
     @Test("the layout picks the reader; a stitched picture has no motion")
     func dispatch() throws {
         #expect(!SphericalMotionReader.mayHaveMotion(.equirectangular(.full)))
-        #expect(try SphericalMotionReader.read(SphericalDataSource(GoProStub.turningFile()), layout: .equirectangular(.full)) == nil)
+        #expect(try SphericalMotionReader.read(MediaDataSource(GoProStub.turningFile()), layout: .equirectangular(.full)) == nil)
         let geometry = GoProEACGeometry(trackWidth: 4096, trackHeight: 1344)
         let goPro = SphericalLayout.goProEAC(geometry, faceTracks: FaceTrackPair(first: 1, second: 6))
-        #expect(try SphericalMotionReader.read(SphericalDataSource(GoProStub.turningFile()), layout: goPro) != nil)
+        #expect(try SphericalMotionReader.read(MediaDataSource(GoProStub.turningFile()), layout: goPro) != nil)
         let dji = SphericalLayout.dualFisheye(.twoTracks(lens0: 1, lens1: 2), DJICamdBox.nominalOsmo360())
         #expect(SphericalMotionReader.mayHaveMotion(dji))
-        #expect(try SphericalMotionReader.read(SphericalDataSource(Self.djiFile()), layout: dji) != nil)
+        #expect(try SphericalMotionReader.read(MediaDataSource(Self.djiFile()), layout: dji) != nil)
         // An Insta360 without IMU gravity has no record to read.
         let nominal = SphericalLayout.dualFisheye(.sideBySide(trackID: 1), Insta360Calibration.nominalX3(frameSquare: 2880))
         #expect(!SphericalMotionReader.mayHaveMotion(nominal))
@@ -219,8 +220,8 @@ struct SphericalMotionReaderTests {
         let layout = try #require(try SphericalProbeRequest(
             pathExtension: "360",
             videoTracks: [.init(id: 1, width: 4096, height: 1344), .init(id: 6, width: 4096, height: 1344)]
-        ).inspect(reading: SphericalDataSource(bytes)).layout)
-        let data = try #require(try SphericalMotionReader.read(SphericalDataSource(bytes), layout: layout))
+        ).inspect(reading: MediaDataSource(bytes)).layout)
+        let data = try #require(try SphericalMotionReader.read(MediaDataSource(bytes), layout: layout))
         #expect(data.hasAttitude && data.gravity == gravity)
     }
 }

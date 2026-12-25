@@ -7,6 +7,7 @@
 //  still decode.
 //
 
+import TrimlyMediaKit
 import Foundation
 import Testing
 @testable import Trimly360Kit
@@ -36,7 +37,7 @@ struct StoredEncodingTests {
         let lens = #""fx":2237.76,"fy":2237.76,"k1":0.39,"k2":1.28,"k3":-3.94,"k4":0,"k5":0,"p1":0,"p2":0,"pitch":0,"roll":90,"xi":1.948,"yaw":0"#
         let sideBySide = try #require(try SphericalProbeRequest(
             pathExtension: "insv", videoTracks: [.init(id: 1, width: 5760, height: 2880)]
-        ).inspect(reading: SphericalDataSource(Data())).layout)
+        ).inspect(reading: MediaDataSource(Data())).layout)
         let expected: [(SphericalLayout, String)] = [
             (sideBySide, #"{"dualFisheye":{"_0":{"sideBySide":{"trackID":1}},"_1":{"areaHeight":2880,"areaWidth":2880,"blendEnd":95,"blendStart":85,"#
                 + #""downBody":[1,0,0],"gravity":"none","lenses":[{"cx":1440,"cy":1440,"# + lens + #"},{"cx":4320,"cy":1440,"# + lens

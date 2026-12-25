@@ -7,6 +7,7 @@
 //  that stitched it usually stabilized it too.
 //
 
+import TrimlyMediaKit
 import Foundation
 
 /// Reads the telemetry of a raw recording: how the camera turned while it
@@ -45,9 +46,9 @@ public nonisolated enum SphericalMotionReader {
     ///   - layout: That file's layout.
     /// - Returns: The telemetry, or nil when the file has none that is usable
     ///   and for a stitched layout.
-    /// - Throws: ``SphericalMotionReadError`` when the telemetry is there but
+    /// - Throws: ``MP4ReadError`` when the telemetry is there but
     ///   cannot be read, and the errors of `source` as they are.
-    public static func read(_ source: any SphericalByteSource, layout: SphericalLayout) throws -> SphericalMotionData? {
+    public static func read(_ source: any MediaByteSource, layout: SphericalLayout) throws -> SphericalMotionData? {
         guard mayHaveMotion(layout) else { return nil }
         switch layout {
         case let .dualFisheye(_, calibration):

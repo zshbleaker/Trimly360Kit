@@ -10,6 +10,7 @@
 //  arithmetic is compared on the same code values the CPU reads.
 //
 
+import TrimlyMediaKit
 import CoreImage
 import Foundation
 import Testing

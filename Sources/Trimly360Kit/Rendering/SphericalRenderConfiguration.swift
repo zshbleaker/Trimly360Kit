@@ -9,10 +9,10 @@
 //  and is what a caller gets who says nothing.
 //
 
+import TrimlyMediaKit
 import AVFoundation
 import CoreImage
 import Foundation
-import Synchronization
 
 /// How the frames of one composition are processed, tagged and rendered.
 ///
@@ -124,7 +124,7 @@ nonisolated extension SphericalRenderConfiguration {
     }
 
     /// The configuration that keeps `color`.
-    static func ungraded(_ color: SphericalSourceColor, budget: SphericalRenderBudget) -> SphericalRenderConfiguration {
+    static func ungraded(_ color: VideoColorInfo, budget: SphericalRenderBudget) -> SphericalRenderConfiguration {
         let (output, rendered) = switch color.range {
         // A frame without usable tags is Rec. 709 as CoreMedia decodes it.
         case .sdr: (CGColorSpace.coreMedia709, CGColorSpace.sRGB)
@@ -132,45 +132,22 @@ nonisolated extension SphericalRenderConfiguration {
         case .pq: (CGColorSpace.itur_2100_PQ, CGColorSpace.itur_2100_PQ)
         }
         return SphericalRenderConfiguration(
-            colorProperties: color.colorProperties,
+            colorProperties: color.avColorProperties,
             isHDR: color.range != .sdr,
-            rendersHalfFloat: color.isDeep,
+            rendersHalfFloat: color.isHighBitDepth,
             outputColorSpace: CGColorSpace(name: output) ?? CGColorSpaceCreateDeviceRGB(),
             context: SphericalContexts.context(output: rendered, memoryTarget: budget.memoryTargetMegabytes)
         )
     }
 }
 
-/// The contexts of the default configuration, one per output space and memory
-/// target for the whole process, never one per composition: each holds its
-/// own Metal resources and caches. Files of one camera share a target, since
-/// targets come in steps (`SphericalRenderMemory`).
 nonisolated enum SphericalContexts {
-    /// Extended linear sRGB: a stitch filters light, not code values, and
-    /// wide gamut and HDR values outside 0…1 survive it.
-    static let workingColorSpace = CGColorSpace(name: CGColorSpace.extendedLinearSRGB) ?? CGColorSpaceCreateDeviceRGB()
-
-    private struct Key: Hashable {
-        let output: String
-        let memoryTarget: Int
-    }
-
-    private static let contexts = Mutex<[Key: CIContext]>([:])
+    static let workingColorSpace = MediaRenderContext.linearWorkingSpace
 
     static func context(output: CFString, memoryTarget: Int) -> CIContext {
-        contexts.withLock { contexts in
-            let key = Key(output: output as String, memoryTarget: memoryTarget)
-            if let existing = contexts[key] { return existing }
-            let context = CIContext(options: [
-                .workingColorSpace: workingColorSpace,
-                .workingFormat: CIFormat.RGBAh,
-                .outputColorSpace: CGColorSpace(name: output) ?? CGColorSpaceCreateDeviceRGB(),
-                // No graph is rendered twice, so cached intermediates would only hold memory.
-                .cacheIntermediates: false,
-                .memoryTarget: memoryTarget,
-            ])
-            contexts[key] = context
-            return context
-        }
+        MediaRenderContext.context(
+            output: CGColorSpace(name: output) ?? CGColorSpaceCreateDeviceRGB(),
+            memoryTarget: memoryTarget
+        )
     }
 }

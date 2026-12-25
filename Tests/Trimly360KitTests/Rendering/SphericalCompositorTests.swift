@@ -10,6 +10,7 @@
 //  and the caller's own colour and per-frame step applied.
 //
 
+import TrimlyMediaKit
 import AVFoundation
 import CoreImage
 import Foundation
@@ -273,7 +274,7 @@ struct SphericalCompositorTests {
     @Test("the compositor class follows the output")
     func compositorClasses() {
         func ungraded(_ extensions: [CFString: CFString]) -> SphericalRenderConfiguration {
-            let color = SphericalSourceColor(extensions: Dictionary(uniqueKeysWithValues: extensions.map { ($0.key as String, $0.value) }))
+            let color = VideoColorInfo.classify(extensions: Dictionary(uniqueKeysWithValues: extensions.map { ($0.key as String, $0.value) }))
             return .ungraded(color, budget: .init(lensTextureSizes: []))
         }
         #expect(SphericalCompositor.compositorClass(for: ungraded([:])) == SphericalCompositor.self)

@@ -1,6 +1,6 @@
 //
-//  SphericalDataSource.swift
-//  Trimly360Kit
+//  MediaDataSource.swift
+//  TrimlyMediaKit
 //
 //  A container that is already in memory: for a small file a caller has
 //  loaded, and for tests.
@@ -8,12 +8,12 @@
 
 import Foundation
 
-/// A ``SphericalByteSource`` over a whole container held in memory.
+/// A ``MediaByteSource`` over a whole container held in memory.
 ///
 /// The data has to be the container itself, addressable by its offsets. A
 /// single box cut out of a file, or the end of a file without what comes
 /// before it, is not a container.
-public nonisolated struct SphericalDataSource: SphericalByteSource {
+public nonisolated struct MediaDataSource: MediaByteSource {
     let data: Data
 
     /// Offset zero is `data.startIndex`, so a slice works as well as a whole

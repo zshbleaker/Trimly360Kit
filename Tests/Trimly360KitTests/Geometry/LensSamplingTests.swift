@@ -9,6 +9,7 @@
 //  the Insta360 videos (field 27), and the Osmo 360 lens poses.
 //
 
+import TrimlyMediaKit
 import Foundation
 import Testing
 @testable import Trimly360Kit

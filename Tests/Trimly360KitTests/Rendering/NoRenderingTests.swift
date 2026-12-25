@@ -8,6 +8,7 @@
 //
 
 #if os(macOS)
+import TrimlyMediaKit
 import CoreImage
 import Darwin
 import Foundation
@@ -73,7 +74,7 @@ struct NoRenderingTests {
                 let video = try await SphericalVideo.open(url)
                 let layout = try #require(video.inspection.layout)
                 _ = try await video.loadMotion()
-                #expect(try #require(video.inspection.request).inspect(reading: SphericalDataSource(data)).layout == layout)
+                #expect(try #require(video.inspection.request).inspect(reading: MediaDataSource(data)).layout == layout)
                 #expect(!layout.geometry.viewToInputs.isEmpty)
             }
             #expect(CoreImageWatch.counts == [0, 0])

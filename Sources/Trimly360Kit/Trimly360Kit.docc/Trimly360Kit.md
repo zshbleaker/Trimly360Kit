@@ -12,6 +12,10 @@ which (``SphericalLayout``), reads how the camera moved
 The first two parts need no decoder and no GPU. A demuxer of your own, or a file
 on a server, is enough for them.
 
+Import the separate `TrimlyMediaKit` product for `MediaByteSource`,
+`LocalMediaByteSource`, `MediaDataSource`, `CameraBody` and `CameraRecording`.
+It also provides `MP4Container` for listing boxes and rewriting a trailing movie box.
+
 ```swift
 /// A thumbnail of the front of a 360° video; nil for any other file.
 func frontThumbnail(of url: URL) async throws -> CGImage? {
@@ -40,9 +44,6 @@ func frontThumbnail(of url: URL) async throws -> CGImage? {
 - ``SphericalProbeRequest``
 - ``SphericalInspection``
 - ``SphericalProbeOutcome``
-- ``SphericalByteSource``
-- ``LocalSphericalByteSource``
-- ``SphericalDataSource``
 - ``SphericalCameraCalibrationStore``
 
 ### Layouts and geometry
@@ -80,9 +81,7 @@ func frontThumbnail(of url: URL) async throws -> CGImage? {
 - ``SphericalViewingPlayer``
 - ``SphericalLookSession``
 
-### Metadata boxes and cameras
+### Metadata boxes
 
 - ``SphericalVideoMetadataReader``
 - ``SphericalVideoMetadataWriter``
-- ``CameraBody``
-- ``CameraRecording``

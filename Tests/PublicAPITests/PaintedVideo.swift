@@ -7,6 +7,7 @@
 //  there, of what was painted. No picture of a camera is in them.
 //
 
+import TrimlyMediaKit
 import AVFoundation
 import CoreImage
 import Foundation
@@ -46,7 +47,7 @@ nonisolated struct PaintedVideo: Sendable, CustomTestStringConvertible {
         let request = SphericalProbeRequest(
             pathExtension: pathExtension, videoTracks: tracks, declaredProjection: tracks.count == 1 ? .equirectangular : nil
         )
-        return try #require(try request.inspect(reading: SphericalDataSource(Data())).layout)
+        return try #require(try request.inspect(reading: MediaDataSource(Data())).layout)
     }
 
     /// Red tells how far a place is from the sides, so that a sphere has no seam

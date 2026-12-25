@@ -4,9 +4,15 @@
 
 ```text
 Package.swift
-Sources/Trimly360Kit/     the library, one target and one dynamic product
+Sources/TrimlyMediaKit/   the independent media product
+  IO/                     local, in-memory and caller-provided byte sources
+  Formats/                MP4 access, camera bodies, profiles, recording boundaries
+  Color/ and Timing/      video encoding and frame duration
+  Rendering/              shared Core Image contexts
+  Probe/                  camera file extensions and input errors
+Sources/Trimly360Kit/     the dynamic library, depending on TrimlyMediaKit
   Probe/                  from tracks and bytes to a layout: requests, rules, outcomes
-  Formats/                what each camera and each MP4 box says
+  Formats/                calibration, gravity and projection tags
   Model/                  layouts, lens calibration, gravity over time, views, export modes
   Geometry/               frames, lens models, levelling, where a direction is in the source
   Motion/                 the camera's attitude: readers, fusion, evaluation, stabilization
@@ -15,9 +21,9 @@ Sources/Trimly360Kit/     the library, one target and one dynamic product
   Preview/                a preview that draws its frames itself, so that a drag is not late
   Stills/                 thumbnails, analysis frames, several views at once
   Interaction/            look gestures, and a picture that surrounds the viewer
-  IO/                     byte sources
   Apple/                  files and assets: opening one, making a request from an `AVAsset`
   Resources/              the privacy manifest, the only resource
+Tests/TrimlyMediaKitTests/  standalone media tests
 Tests/Trimly360KitTests/  tests that may use @testable
 Tests/PublicAPITests/     what a caller can do with a plain import
 Examples/VideoInspector/  a SwiftUI app for macOS and iOS

@@ -1,6 +1,6 @@
 //
 //  Insta360ColorProfile.swift
-//  Trimly360Kit
+//  TrimlyMediaKit
 //
 //  Whether an Insta360 recording is I-Log. Its colour tags say Rec. 709 either
 //  way; the mode is only in the metadata record of the trailer, in two fields
@@ -27,7 +27,7 @@ public nonisolated struct Insta360ColorProfile: Equatable, Sendable {
     /// The camera's name for itself, "Insta360 X5".
     public let camera: String
 
-    init(camera: String) {
+    package init(camera: String) {
         self.camera = camera
     }
 
@@ -41,7 +41,7 @@ public nonisolated struct Insta360ColorProfile: Equatable, Sendable {
     ///   nil for a recording that is not I-Log, whose fields disagree, or that
     ///   names no camera.
     /// - Throws: The errors of `source` as they are.
-    public static func recording(_ source: any SphericalByteSource) throws -> CameraRecording<Self> {
+    public static func recording(_ source: any MediaByteSource) throws -> CameraRecording<Self> {
         guard let metadata = try Insta360TrailerReader.metadataPayload(source) else { return .init() }
         return .init(body: body(metadata), color: decode(metadata))
     }
@@ -52,7 +52,7 @@ public nonisolated struct Insta360ColorProfile: Equatable, Sendable {
         return CameraBody(maker: .insta360, serial: serial, model: fields.first { $0.number == 2 }?.string)
     }
 
-    static func decode(_ metadata: Data) -> Self? {
+    package static func decode(_ metadata: Data) -> Self? {
         var camera: String?
         var saysILog: [Bool] = []
         for field in ProtobufWireReader.lenientFields(metadata) {

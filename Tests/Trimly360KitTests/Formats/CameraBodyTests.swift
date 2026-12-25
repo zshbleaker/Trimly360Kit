@@ -7,6 +7,7 @@
 //  numbers here are made up.
 //
 
+import TrimlyMediaKit
 import Foundation
 import Testing
 @testable import Trimly360Kit
@@ -52,7 +53,7 @@ struct CameraBodyTests {
             + pb.pbStringField(6, "01.02.03.04") + pb.pbVarintField(9, 9_876_543_210) + pb.pbStringField(10, "DJI Camera")
         let payload = pb.pbBytesField(1, pb.pbBytesField(1, clip))
             + pb.pbBytesField(2, mode.map { pb.pbBytesField(4, pb.pbVarintField(1, $0)) } ?? [])
-        return try DJIColorProfile.recording(SphericalDataSource(MP4Fixture.metadataFile(
+        return try DJIColorProfile.recording(MediaDataSource(MP4Fixture.metadataFile(
             entry: entry, payloads: [payload, [8, 1]], ticks: 1001, timescale: 60000
         )))
     }
@@ -87,7 +88,7 @@ struct CameraBodyTests {
 
     private static func insta360(_ metadata: [UInt8]) throws -> CameraRecording<Insta360ColorProfile> {
         try Insta360ColorProfile.recording(
-            SphericalDataSource(Data(MP4Fixture.zeros(64) + pb.indexedTail(metadata: metadata)))
+            MediaDataSource(Data(MP4Fixture.zeros(64) + pb.indexedTail(metadata: metadata)))
         )
     }
 
@@ -100,7 +101,7 @@ struct CameraBodyTests {
         #expect(standard.color == nil)
         #expect(try Self.insta360(metadata + Self.pb.pbStringField(22, "I_Log")).color?.camera == "Insta360 X5")
         #expect(try Self.insta360(Self.pb.pbStringField(2, Self.pb.x5Model)).body == nil)
-        #expect(try Insta360ColorProfile.recording(SphericalDataSource(Data(MP4Fixture.zeros(256)))).body == nil)
+        #expect(try Insta360ColorProfile.recording(MediaDataSource(Data(MP4Fixture.zeros(256)))).body == nil)
     }
 
     // MARK: GoPro

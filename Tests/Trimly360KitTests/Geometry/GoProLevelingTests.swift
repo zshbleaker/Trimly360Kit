@@ -1,3 +1,4 @@
+import TrimlyMediaKit
 import Foundation
 import Testing
 @testable import Trimly360Kit
@@ -23,7 +24,7 @@ struct GoProLevelingTests {
     @Test("a levelled layout round-trips; it holds nothing that changes over time")
     func layoutRoundTrips() throws {
         let layout = try #require(try SphericalProbeRequest(pathExtension: "360", videoTracks: [.init(id: 1, width: 4096, height: 1344), .init(id: 6, width: 4096, height: 1344)])
-            .inspect(reading: SphericalDataSource(GoProStub.fileWithGravity())).layout)
+            .inspect(reading: MediaDataSource(GoProStub.fileWithGravity())).layout)
         let decoded = try JSONDecoder().decode(SphericalLayout.self, from: JSONEncoder().encode(layout))
         #expect(decoded == layout)
     }

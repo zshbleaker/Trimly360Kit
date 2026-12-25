@@ -1,6 +1,6 @@
 //
 //  DJIColorProfile.swift
-//  Trimly360Kit
+//  TrimlyMediaKit
 //
 //  Whether a DJI recording is log, and which. Nothing standard says so: an
 //  Osmo camera tags D-Log M as Rec. 709 and puts the colour mode only in the
@@ -44,7 +44,7 @@ public nonisolated struct DJIColorProfile: Equatable, Sendable {
     /// The curve it recorded with.
     public let curve: Curve
 
-    init(camera: String, curve: Curve) {
+    package init(camera: String, curve: Curve) {
         self.camera = camera
         self.curve = curve
     }
@@ -61,9 +61,9 @@ public nonisolated struct DJIColorProfile: Equatable, Sendable {
     ///
     /// - Returns: Both parts nil for a file without such a track. The body is
     ///   read from any DJI camera, the profile from the known ones only.
-    /// - Throws: ``SphericalMotionReadError`` when the tables cannot be read, and
+    /// - Throws: ``MP4ReadError`` when the tables cannot be read, and
     ///   the errors of `source` as they are.
-    public static func recording(_ source: any SphericalByteSource) throws -> CameraRecording<Self> {
+    public static func recording(_ source: any MediaByteSource) throws -> CameraRecording<Self> {
         guard let sample = try MP4SampleTable.firstSamples(source, entry: "djmd", count: 1).first,
               MP4SampleTable.fits(sample, length: source.length, maximumSize: maximumSampleBytes)
         else { return .init() }
@@ -80,7 +80,7 @@ public nonisolated struct DJIColorProfile: Equatable, Sendable {
         return CameraBody(maker: .dji, serial: serial, model: header.first { $0.number == 10 }?.string)
     }
 
-    static func decode(_ payload: Data) -> Self? {
+    package static func decode(_ payload: Data) -> Self? {
         guard let clip = ProtobufWireReader.path(payload, [1, 1]) else { return nil }
         let header = ProtobufWireReader.lenientFields(clip)
         guard let schema = header.first(where: { $0.number == 1 })?.string, schemas.contains(schema),

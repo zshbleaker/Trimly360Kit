@@ -10,6 +10,7 @@
 //  and the tail. Why a file has no layout is `SphericalInspectionTests`'.
 //
 
+import TrimlyMediaKit
 import Foundation
 import Testing
 @testable import Trimly360Kit
@@ -32,17 +33,17 @@ struct SphericalProbeTests {
 
     @Test("the raw extensions name the camera, case aside; proxies and stitched photos do not")
     func extensions() {
-        #expect(SphericalFileExtensions.rawFormat(pathExtension: "insv") == .insta360)
-        #expect(SphericalFileExtensions.rawFormat(pathExtension: "INSV") == .insta360)
-        #expect(SphericalFileExtensions.rawFormat(pathExtension: "osv") == .dji)
-        #expect(SphericalFileExtensions.rawFormat(pathExtension: "OSV") == .dji)
-        #expect(SphericalFileExtensions.rawFormat(pathExtension: "360") == .goPro)
+        #expect(CameraFileExtensions.rawFormat(pathExtension: "insv") == .insta360)
+        #expect(CameraFileExtensions.rawFormat(pathExtension: "INSV") == .insta360)
+        #expect(CameraFileExtensions.rawFormat(pathExtension: "osv") == .dji)
+        #expect(CameraFileExtensions.rawFormat(pathExtension: "OSV") == .dji)
+        #expect(CameraFileExtensions.rawFormat(pathExtension: "360") == .goPro)
         for ext in ["lrv", "lrf", "36p", "insp", "mp4", "mov", ""] {
-            #expect(SphericalFileExtensions.rawFormat(pathExtension: ext) == nil, Comment(rawValue: ext))
-            #expect(!SphericalFileExtensions.isRaw360(pathExtension: ext), Comment(rawValue: ext))
+            #expect(CameraFileExtensions.rawFormat(pathExtension: ext) == nil, Comment(rawValue: ext))
+            #expect(!CameraFileExtensions.isRaw360(pathExtension: ext), Comment(rawValue: ext))
         }
-        #expect(SphericalFileExtensions.isRaw360(pathExtension: "insv"))
-        #expect(SphericalFileExtensions.raw == ["insv", "osv", "360"])
+        #expect(CameraFileExtensions.isRaw360(pathExtension: "insv"))
+        #expect(CameraFileExtensions.raw == ["insv", "osv", "360"])
     }
 
     // MARK: - Insta360

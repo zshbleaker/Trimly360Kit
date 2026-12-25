@@ -27,6 +27,20 @@ needs no asset, and uses the facts and the maths alone.
 [`Examples/VideoInspector`](Examples/VideoInspector/README.md) is a small app for
 macOS and iOS that shows all of it.
 
+## Products
+
+`TrimlyMediaKit` reads container bytes, MP4 boxes, camera bodies, colour
+profiles, DJI recording boundaries, video colour and frame timing. It can
+be used alone. Use `MP4Container.rewriteTail(at:rewrite:)` to edit a trailing
+movie box on a blocking queue. It preserves the suffix and attempts to
+restore the original tail on write failure. Use `MediaRenderContext` to
+reuse a Core Image context across colour and stitching operations.
+
+`Trimly360Kit` adds lens calibration, layout, motion, projection tags,
+stitching and preview. Add both products when using the byte-level API.
+Xcode chooses linkage for the media product. Let Xcode embed it when
+shared by multiple frameworks.
+
 ## Installation
 
 With SwiftPM, in `Package.swift`:
@@ -34,20 +48,23 @@ With SwiftPM, in `Package.swift`:
 ```swift
 platforms: [.macOS(.v26), .iOS(.v26)],  // and .tvOS(.v26), .visionOS(.v26)
 dependencies: [
-    .package(url: "https://github.com/zshbleaker/Trimly360Kit", from: "1.1.0"),
+    .package(url: "https://github.com/zshbleaker/Trimly360Kit", from: "2.0.0"),
 ],
 targets: [
-    .target(name: "MyTarget", dependencies: [.product(name: "Trimly360Kit", package: "Trimly360Kit")]),
+    .target(name: "MyTarget", dependencies: [
+        .product(name: "Trimly360Kit", package: "Trimly360Kit"),
+        .product(name: "TrimlyMediaKit", package: "Trimly360Kit"),
+    ]),
 ]
 ```
 
 In Xcode: File > Add Package Dependencies, enter
 `https://github.com/zshbleaker/Trimly360Kit`, keep the rule Up to Next Major
-Version from 1.1.0, and add the `Trimly360Kit` product to your target.
+Version from 2.0.0, and add the `Trimly360Kit` product to your target.
 
-The examples here need `import AVFoundation` and `import Trimly360Kit`.
+The examples here need `import AVFoundation`, `import TrimlyMediaKit` and `import Trimly360Kit`.
 
-The product is a dynamic library. In an app with extensions, **link it
+The 360 product is a dynamic library. In an app with extensions, **link it
 everywhere and embed it once**:
 
 - Add the product to every target that imports it.
@@ -102,13 +119,13 @@ written. See [Rendering](Sources/Trimly360Kit/Trimly360Kit.docc/Rendering.md).
 
 ## A byte source of your own
 
-The library reads the container through a `SphericalByteSource`: a length and a
+The library reads the container through a `MediaByteSource`: a length and a
 blocking read of a range. A file on a server is one:
 
 ```swift
 /// A container that a server hands out in ranges. `fetch` is yours: it blocks
 /// until it has the bytes, and throws when it cannot get them.
-struct RemoteSource: SphericalByteSource {
+struct RemoteSource: MediaByteSource {
     let length: Int64
     let fetch: @Sendable (Range<Int64>) throws -> Data
 
@@ -123,7 +140,7 @@ With the video tracks from your own demuxer (or from
 `SphericalAssetProbe.request`), ask for the verdict on a queue that may block:
 
 ```swift
-func inspectOriginal(_ bytes: any SphericalByteSource) throws -> SphericalInspection {
+func inspectOriginal(_ bytes: any MediaByteSource) throws -> SphericalInspection {
     let request = SphericalProbeRequest(
         pathExtension: "insv",
         videoTracks: [

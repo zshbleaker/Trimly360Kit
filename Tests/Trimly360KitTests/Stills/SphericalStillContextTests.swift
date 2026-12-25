@@ -6,6 +6,7 @@
 //  needed, or by the correction the player shows.
 //
 
+import TrimlyMediaKit
 import Foundation
 import simd
 import Testing
@@ -31,11 +32,11 @@ struct SphericalStillContextTests {
     ]
 
     private static func layout(_ bytes: Data) throws -> SphericalLayout {
-        try #require(try SphericalProbeRequest(pathExtension: "360", videoTracks: tracks).inspect(reading: SphericalDataSource(bytes)).layout)
+        try #require(try SphericalProbeRequest(pathExtension: "360", videoTracks: tracks).inspect(reading: MediaDataSource(bytes)).layout)
     }
 
     private static func telemetry(_ bytes: Data) throws -> SphericalMotionData {
-        try #require(try SphericalMotionReader.read(SphericalDataSource(bytes), layout: layout(bytes)))
+        try #require(try SphericalMotionReader.read(MediaDataSource(bytes), layout: layout(bytes)))
     }
 
     @Test("a GoPro still levels by the gravity at its own time once read; other layouts read nothing")

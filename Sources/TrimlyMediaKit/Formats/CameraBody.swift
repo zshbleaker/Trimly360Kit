@@ -1,6 +1,6 @@
 //
 //  CameraBody.swift
-//  Trimly360Kit
+//  TrimlyMediaKit
 //
 //  Which camera made a recording: one physical camera, by the serial number it
 //  writes into its files. Read together with the log profile (`ColorProfile/`),
@@ -58,7 +58,7 @@ public nonisolated struct CameraBody: Hashable, Sendable {
 
     /// Nil for a serial number that cannot tell two cameras apart: empty,
     /// a placeholder, or damaged.
-    init?(maker: Maker, serial: String, model: String?) {
+    package init?(maker: Maker, serial: String, model: String?) {
         let serial = Self.trimmed(serial)
         guard Self.plausibleLength.contains(serial.utf8.count),
               serial.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }),

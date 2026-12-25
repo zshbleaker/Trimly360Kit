@@ -9,6 +9,7 @@
 //  library that needs AVFoundation.
 //
 
+import TrimlyMediaKit
 import AVFoundation
 import CoreMedia
 import Foundation
@@ -25,7 +26,7 @@ public nonisolated enum SphericalAssetProbe {
     /// Whether a file named with `pathExtension` can be 360° at all.
     static func mayBeSpherical(pathExtension: String) -> Bool {
         let ext = pathExtension.lowercased()
-        return SphericalFileExtensions.isRaw360(pathExtension: ext) || mp4Extensions.contains(ext)
+        return CameraFileExtensions.isRaw360(pathExtension: ext) || mp4Extensions.contains(ext)
     }
 
     /// The facts of `asset` a layout is decided on.
@@ -129,7 +130,7 @@ public nonisolated enum SphericalAssetProbe {
     /// movie: a raw recording's extension names no type AVFoundation knows,
     /// though every one is an MP4. Empty for any other file.
     public static func assetOptions(pathExtension: String) -> [String: any Sendable] {
-        SphericalFileExtensions.isRaw360(pathExtension: pathExtension)
+        CameraFileExtensions.isRaw360(pathExtension: pathExtension)
             ? [AVURLAssetOverrideMIMETypeKey: "video/mp4"]
             : [:]
     }

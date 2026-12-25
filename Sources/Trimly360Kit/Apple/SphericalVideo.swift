@@ -8,6 +8,7 @@
 //  `SphericalProbeRequest`, as for a caller who does these steps by hand.
 //
 
+import TrimlyMediaKit
 import AVFoundation
 import Foundation
 
@@ -51,7 +52,7 @@ import Foundation
 ///
 /// For an asset that is already open, a file on a server or a file in memory,
 /// use ``SphericalAssetProbe`` or a ``SphericalProbeRequest`` made by hand, with
-/// a ``SphericalByteSource``.
+/// a ``MediaByteSource``.
 public nonisolated struct SphericalVideo: Sendable {
     /// What probing the file found. A value of its own: keeping it does not keep
     /// the file open.
@@ -67,7 +68,7 @@ public nonisolated struct SphericalVideo: Sendable {
     public let asset: AVURLAsset?
 
     /// The open file, kept only for a layout that can have telemetry.
-    private let source: (any SphericalByteSource)?
+    private let source: (any MediaByteSource)?
 
     /// Opens a file and finds out whether it is a 360° video and how its picture
     /// is laid out.
@@ -102,20 +103,20 @@ public nonisolated struct SphericalVideo: Sendable {
     ///   - keepingAsset: Whether to keep the ``asset``, for a caller who goes on to
     ///     draw the video. A file with a layout then stays open as long as the value
     ///     or the asset is in use.
-    /// - Throws: ``SphericalInputError/nonFileURL`` for any other URL;
+    /// - Throws: ``MediaInputError/nonFileURL`` for any other URL;
     ///   `CancellationError`; the error of AVFoundation or of the system
     ///   (`POSIXError`) for a file that is missing, cannot be read or is no
     ///   movie.
     public static func open(_ url: URL, keepingAsset: Bool = false) async throws -> SphericalVideo {
-        try await open(url, keepingAsset: keepingAsset) { try LocalSphericalByteSource(url: $0) }
+        try await open(url, keepingAsset: keepingAsset) { try LocalMediaByteSource(url: $0) }
     }
 
     /// `makeSource` opens the file's bytes. It is called at most once, on the
     /// queue for blocking reads, and only when the bytes are needed.
     static func open(
-        _ url: URL, keepingAsset: Bool = false, makeSource: @escaping @Sendable (URL) throws -> any SphericalByteSource
+        _ url: URL, keepingAsset: Bool = false, makeSource: @escaping @Sendable (URL) throws -> any MediaByteSource
     ) async throws -> SphericalVideo {
-        guard url.isFileURL else { throw SphericalInputError.nonFileURL }
+        guard url.isFileURL else { throw MediaInputError.nonFileURL }
         try Task.checkCancellation()
         let pathExtension = url.pathExtension
         guard SphericalAssetProbe.mayBeSpherical(pathExtension: pathExtension) else {
@@ -166,7 +167,7 @@ public nonisolated struct SphericalVideo: Sendable {
     /// - Returns: The telemetry, or nil when the recording has none that is
     ///   usable. For a stitched video and for a file without a layout it is nil
     ///   without reading anything.
-    /// - Throws: `CancellationError`, ``SphericalMotionReadError`` for telemetry
+    /// - Throws: `CancellationError`, ``MP4ReadError`` for telemetry
     ///   that is there but cannot be read, and `POSIXError` when reading the file
     ///   fails.
     public func loadMotion() async throws -> SphericalMotionData? {

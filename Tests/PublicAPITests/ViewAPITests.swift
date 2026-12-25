@@ -6,6 +6,7 @@
 //  export renders, with a plain `import`.
 //
 
+import TrimlyMediaKit
 import Foundation
 import Testing
 import Trimly360Kit
@@ -110,7 +111,7 @@ struct ViewAPITests {
     @Test func steadyingAPicture() throws {
         let tracks = [SphericalProbe.VideoTrack(id: 1, width: 4096, height: 1344), .init(id: 6, width: 4096, height: 1344)]
         let layout = try #require(try SphericalProbeRequest(pathExtension: "360", videoTracks: tracks)
-            .inspect(reading: SphericalDataSource(Data())).layout)
+            .inspect(reading: MediaDataSource(Data())).layout)
         var settings = SphericalStabilization.default
         #expect(!settings.stabilize && settings.horizonLock == nil && settings.isLayoutDefault(for: layout))
         #expect(!SphericalStabilization.levelsByDefault(layout) && !settings.needsMotionData(for: layout))

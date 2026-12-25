@@ -3,9 +3,8 @@
 //  Trimly360KitTests
 //
 //  The rules a composition takes its colour and frame duration by, over every
-//  combination of what a source may say, against frozen tables. A host that
-//  grades the stitch itself checks its own rules against the same tables, so
-//  that a picture without a LUT is the same whoever configures it.
+//  combination of what a source may say, against frozen tables. These guard the shared classifier
+//  and its conversion to a stitch configuration.
 //
 //  To write the tables (only when a rule is meant to change):
 //
@@ -13,6 +12,7 @@
 //
 
 #if os(macOS)
+import TrimlyMediaKit
 import AVFoundation
 import CoreImage
 import Foundation
@@ -101,7 +101,7 @@ nonisolated struct SphericalColorBaselineTests {
                 tags[kCVImageBufferYCbCrMatrixKey as String] = matrix as String?
                 tags[kCVImageBufferLogTransferFunctionKey as String] = log as String?
                 tags[kCMFormatDescriptionExtension_BitsPerComponent as String] = bits
-                let made = SphericalRenderConfiguration.ungraded(SphericalSourceColor(extensions: tags, codecType: codec), budget: budget)
+                let made = SphericalRenderConfiguration.ungraded(VideoColorInfo.classify(extensions: tags, codecType: codec), budget: budget)
                 table.append(Values(
                     properties: made.colorProperties, isHDR: made.isHDR, isDeep: made.rendersHalfFloat,
                     space: made.outputColorSpace.name as String?
@@ -135,7 +135,7 @@ nonisolated struct SphericalColorBaselineTests {
         let a = CMTime(value: 1001, timescale: 30000), b = CMTime(value: 1, timescale: 30), c = CMTime(value: 1, timescale: 100)
         var table: [[Int64]] = []
         for shortest in durations { for rate in rates { for samples in [[], [c, a, a], [a, b], [b, a, c], [.zero, .invalid], [.zero, c]] {
-            let duration = SphericalFrameTiming.frameDuration(shortest: shortest, rate: rate, samples: samples)
+            let duration = VideoTrackTiming.frameDuration(shortest: shortest, rate: rate, samples: samples)
             table.append(duration.map { [$0.value, Int64($0.timescale)] } ?? [])
         } } }
         #expect(table.count == 660)

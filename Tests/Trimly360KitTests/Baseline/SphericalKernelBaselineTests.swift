@@ -10,6 +10,7 @@
 //
 
 #if os(macOS)
+import TrimlyMediaKit
 import Foundation
 import Testing
 @testable import Trimly360Kit
@@ -49,7 +50,7 @@ nonisolated struct SphericalKernelBaselineTests {
 
         var corrections: [(String, SphericalMotionCorrection?)] = [("", nil)]
         if let bytes = kind.motion {
-            let data = try #require(try SphericalMotionReader.read(SphericalDataSource(bytes), layout: layout))
+            let data = try #require(try SphericalMotionReader.read(MediaDataSource(bytes), layout: layout))
             let tracked = try #require(SphericalMotionCorrection.resolve(
                 .init(stabilize: true, horizonLock: true), layout: layout, data: data
             ))

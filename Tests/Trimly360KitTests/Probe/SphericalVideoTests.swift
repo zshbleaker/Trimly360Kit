@@ -6,6 +6,7 @@
 //  that it answers as the steps done by hand do, and how long it keeps a file open.
 //
 
+import TrimlyMediaKit
 import AVFoundation
 import Foundation
 import Testing
@@ -68,7 +69,7 @@ struct SphericalVideoTests {
             let file = try TemporaryFile(PlayableMovie.stitched(boxes), extension: "mov")
             let video = try await SphericalVideo.open(file.url) { _ in
                 Issue.record("the bytes are not needed")
-                return SphericalDataSource(Data())
+                return MediaDataSource(Data())
             }
             #expect(video.inspection.outcome == outcome)
             #expect(video.inspection.metadata == nil)
@@ -118,10 +119,10 @@ struct SphericalVideoTests {
 
             let asset = AVURLAsset(url: file.url, options: SphericalAssetProbe.assetOptions(pathExtension: sample.pathExtension))
             let request = try #require(try await SphericalAssetProbe.request(for: asset, pathExtension: sample.pathExtension))
-            let fromAsset = try request.inspect(reading: LocalSphericalByteSource(url: file.url))
+            let fromAsset = try request.inspect(reading: LocalMediaByteSource(url: file.url))
 
             let byHand = try SphericalProbeRequest(pathExtension: sample.pathExtension, videoTracks: sample.tracks)
-                .inspect(reading: SphericalDataSource(sample.data))
+                .inspect(reading: MediaDataSource(sample.data))
 
             for other in [fromAsset, byHand] {
                 #expect(opened.outcome == other.outcome)
@@ -152,7 +153,7 @@ struct SphericalVideoTests {
         #expect(try await video.loadMotion() == first)
         #expect(source.reads.count == probed + 2 * read)
         let layout = try #require(video.inspection.layout)
-        #expect(try SphericalMotionReader.read(SphericalDataSource(data), layout: layout) == first)
+        #expect(try SphericalMotionReader.read(MediaDataSource(data), layout: layout) == first)
         #expect(first.track?.isTruncated == false)
     }
 
@@ -294,7 +295,7 @@ struct SphericalVideoTests {
             await #expect(throws: CancellationError.self) {
                 try await SphericalVideo.open(file.url) { _ in
                     Issue.record("the file must not be opened")
-                    return SphericalDataSource(Data())
+                    return MediaDataSource(Data())
                 }
             }
             await #expect(throws: CancellationError.self) { try await video.loadMotion() }
@@ -320,7 +321,7 @@ struct SphericalVideoTests {
         let file = try TemporaryFile(PlayableMovie.insta360(), extension: "insv")
         let gate = GatedSource.Gate()
         var video: SphericalVideo? = try await SphericalVideo.open(file.url) {
-            GatedSource(try LocalSphericalByteSource(url: $0), gate: gate)
+            GatedSource(try LocalMediaByteSource(url: $0), gate: gate)
         }
         gate.close()
         let task = Task { [video] in try await video?.loadMotion() }

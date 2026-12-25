@@ -1,6 +1,6 @@
 //
-//  SphericalFileExtensions.swift
-//  Trimly360Kit
+//  CameraFileExtensions.swift
+//  TrimlyMediaKit
 //
 //  The file extensions of the raw recordings the library reads. The extension
 //  chooses which camera's rules a file is read by, and nothing is guessed from
@@ -20,14 +20,14 @@ public nonisolated enum RawSphericalFormat: String, Codable, Hashable, Sendable 
 }
 
 /// Which file extensions name a raw 360° recording.
-public nonisolated enum SphericalFileExtensions {
+public nonisolated enum CameraFileExtensions {
     /// The raw extensions, lower case and without a dot: Insta360 `insv`, DJI
     /// `osv`, GoPro `360`.
     public static let raw: Set<String> = ["insv", "osv", "360"]
 
     /// What raw 360° file an extension names, case aside; nil for anything
     /// else: the `.lrv` / `.lrf` proxies, the `.36p` photos, `.insp`, MP4.
-    static func rawFormat(pathExtension: String) -> RawSphericalFormat? {
+    package static func rawFormat(pathExtension: String) -> RawSphericalFormat? {
         switch pathExtension.lowercased() {
         case "insv": .insta360
         case "osv": .dji

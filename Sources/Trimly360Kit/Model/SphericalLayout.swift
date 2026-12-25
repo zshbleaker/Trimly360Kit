@@ -12,6 +12,7 @@
 //  comparable and cheap to store.
 //
 
+import TrimlyMediaKit
 import CoreMedia
 import Foundation
 

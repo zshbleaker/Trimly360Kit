@@ -21,6 +21,7 @@
 //  See THIRD_PARTY_NOTICES.md.
 //
 
+import TrimlyMediaKit
 import Foundation
 
 /// What the camd box of an Osmo 360 file says.
@@ -60,8 +61,8 @@ nonisolated enum DJICamdBox {
     /// header reads to reach the camd box after moov, then at most 256 KiB
     /// of its mdat; nil when the file has no camd box or no usable
     /// calibration in it. Errors of `source` are not caught.
-    static func read(_ source: SphericalByteSource) throws -> DJIOSVCalibration? {
-        let boxes = try SphericalVideoMetadataReader.topLevelBoxes(source)
+    static func read(_ source: MediaByteSource) throws -> DJIOSVCalibration? {
+        let boxes = try MP4Container.topLevelBoxes(source)
         guard let camd = boxes.last(where: { $0.type == "camd" }) else { return nil }
         let contentStart = camd.offset + Int64(camd.headerLength)
         let end = camd.size.map { camd.offset + $0 }
@@ -119,7 +120,7 @@ nonisolated enum DJICamdBox {
     /// The payload of the mdat box among the children of the camd box whose
     /// content runs from `start` to `end` (to the end of the file when nil),
     /// at most `maxCamdPayloadLength` bytes of it.
-    private static func mdatPayload(_ source: SphericalByteSource, start: Int64, end: Int64?) throws -> Data? {
+    private static func mdatPayload(_ source: MediaByteSource, start: Int64, end: Int64?) throws -> Data? {
         let headLength = end.map { min(Int64(camdHeadLength), $0 - start) } ?? Int64(camdHeadLength)
         guard headLength > 0 else { return nil }
         let head = [UInt8](try source.read(at: start, count: Int(headLength)))

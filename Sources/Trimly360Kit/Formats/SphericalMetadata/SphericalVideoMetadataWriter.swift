@@ -15,28 +15,14 @@
 //  compression property at encoding time, which no box can add afterwards.
 //
 
+import TrimlyMediaKit
 import Foundation
-
-/// Why metadata cannot be written into a file.
-public nonisolated enum SphericalMetadataWriteError: Error, Equatable, Sendable {
-    /// The file has no movie box.
-    case noMoov
-    /// Media data follows the movie box, so that a larger movie box would move
-    /// it away from its chunk offsets.
-    case moovBeforeMediaData
-    /// The video track already has a V2 box, `st3d` or `sv3d`.
-    case alreadyTagged
-    /// The movie box has no video track of a known codec.
-    case noVisualSampleEntry
-    /// A box is damaged, or its size does not fit the file.
-    case malformed
-}
 
 /// Makes Spherical Video V2 boxes and puts them into the movie box of a file.
 ///
 /// It works on bytes in memory and writes no file. To tag a finished file, list
-/// its boxes with ``SphericalVideoMetadataReader/topLevelBoxes(_:)``, find the
-/// movie box with ``rewritableMoov(in:fileLength:)``, read it, rewrite it with
+/// its boxes with ``MP4Container/topLevelBoxes(_:)``, find the
+/// movie box with ``MP4Container/rewritableMoov(in:fileLength:)``, read it, rewrite it with
 /// ``injecting(intoMoovBox:bounds:stereo:tool:)``, and write the result and
 /// whatever followed the box back at its offset. The caller keeps the old bytes
 /// until the write has succeeded.
@@ -76,29 +62,11 @@ public nonisolated enum SphericalVideoMetadataWriter {
     /// chunk offsets stay right); a file already tagged, or without a visual
     /// sample entry, is refused.
     static func injecting(into file: Data, bounds: EquirectBounds, stereo: StereoMode, tool: String) throws -> Data {
-        let boxes = try SphericalVideoMetadataReader.topLevelBoxes(SphericalDataSource(file))
-        let moov = try rewritableMoov(in: boxes, fileLength: Int64(file.count))
+        let boxes = try MP4Container.topLevelBoxes(MediaDataSource(file))
+        let moov = try MP4Container.rewritableMoov(in: boxes, fileLength: Int64(file.count))
         let moovEnd = Int(moov.offset + moov.size!)
         let rewritten = try injecting(intoMoovBox: file.subdata(in: Int(moov.offset)..<moovEnd), bounds: bounds, stereo: stereo, tool: tool)
         return file.prefix(Int(moov.offset)) + rewritten + file.suffix(from: moovEnd)
-    }
-
-    /// The movie box that may be rewritten in a file: present, after every `mdat`
-    /// box, so that no chunk offset moves, and with a known size.
-    ///
-    /// - Parameters:
-    ///   - boxes: The top-level boxes of the file.
-    ///   - fileLength: The length of the file in bytes. It gives the size of a
-    ///     box that runs to the end of the file.
-    /// - Returns: The box; its ``TopLevelBox/size`` is never nil.
-    /// - Throws: ``SphericalMetadataWriteError``.
-    public static func rewritableMoov(in boxes: [TopLevelBox], fileLength: Int64) throws -> TopLevelBox {
-        guard var moov = boxes.first(where: { $0.type == "moov" }) else { throw SphericalMetadataWriteError.noMoov }
-        guard boxes.allSatisfy({ $0.type != "mdat" || $0.offset < moov.offset }) else { throw SphericalMetadataWriteError.moovBeforeMediaData }
-        let size = moov.size ?? (fileLength - moov.offset)
-        guard size >= Int64(moov.headerLength), moov.offset + size <= fileLength else { throw SphericalMetadataWriteError.malformed }
-        moov.size = size
-        return moov
     }
 
     /// A movie box with `st3d` and `sv3d` boxes in the first video track.
@@ -113,7 +81,7 @@ public nonisolated enum SphericalVideoMetadataWriter {
     ///   - stereo: How the frame holds its eyes.
     ///   - tool: The name of the software that writes the file.
     /// - Returns: The new box, header included, longer than the old one.
-    /// - Throws: ``SphericalMetadataWriteError``.
+    /// - Throws: ``MP4WriteError``.
     public static func injecting(intoMoovBox moovBox: Data, bounds: EquirectBounds, stereo: StereoMode, tool: String) throws -> Data {
         try applying(
             SphericalVideoTags(stereo: st3dBox(stereo: stereo), projection: sv3dBox(bounds: bounds, tool: tool)),
@@ -134,7 +102,7 @@ public nonisolated enum SphericalVideoMetadataWriter {
     ///     original.
     ///   - moovBox: The whole box, header included.
     /// - Returns: The new box, header included.
-    /// - Throws: ``SphericalMetadataWriteError``.
+    /// - Throws: ``MP4WriteError``.
     public static func restoring(_ tags: SphericalVideoTags, toMoovBox moovBox: Data) throws -> Data {
         try applying(tags, toMoovBox: moovBox, rejectTagged: false)
     }
@@ -143,16 +111,16 @@ public nonisolated enum SphericalVideoMetadataWriter {
         _ tags: SphericalVideoTags, toMoovBox moovBox: Data, rejectTagged: Bool
     ) throws -> Data {
         let bytes = [UInt8](moovBox)
-        guard bytes.count >= 8 else { throw SphericalMetadataWriteError.malformed }
+        guard bytes.count >= 8 else { throw MP4WriteError.malformed }
         let headerLength = MP4Bytes.u32(bytes, 0) == 1 ? 16 : 8
-        guard bytes.count >= headerLength, MP4Bytes.fourCC(bytes, 4) == "moov" else { throw SphericalMetadataWriteError.malformed }
+        guard bytes.count >= headerLength, MP4Bytes.fourCC(bytes, 4) == "moov" else { throw MP4WriteError.malformed }
         var injected = 0
         let rewritten = try rewrite(
             Array(bytes[headerLength...]),
             tags: tags, rejectTagged: rejectTagged,
             injected: &injected
         )
-        guard injected == 1 else { throw SphericalMetadataWriteError.noVisualSampleEntry }
+        guard injected == 1 else { throw MP4WriteError.noVisualSampleEntry }
         if headerLength == 16 {
             let size = UInt64(16 + rewritten.count)
             return Data(MP4Bytes.bytes(1) + Array("moov".utf8) + MP4Bytes.bytes(UInt32(size >> 32)) + MP4Bytes.bytes(UInt32(size & 0xFFFF_FFFF)) + rewritten)
@@ -180,17 +148,17 @@ public nonisolated enum SphericalVideoMetadataWriter {
             case "mdia", "minf", "stbl":
                 newBody = try rewrite(body, tags: tags, rejectTagged: rejectTagged, injected: &injected)
             case "stsd":
-                guard body.count >= 8 else { throw SphericalMetadataWriteError.malformed }
+                guard body.count >= 8 else { throw MP4WriteError.malformed }
                 newBody = Array(body[0..<8]) + (try rewrite(
                     Array(body[8...]), tags: tags, rejectTagged: rejectTagged, injected: &injected
                 ))
             case _ where visualSampleEntries.contains(box.type) && injected == 0:
-                guard body.count >= visualSampleEntryLength else { throw SphericalMetadataWriteError.malformed }
+                guard body.count >= visualSampleEntryLength else { throw MP4WriteError.malformed }
                 let children = Array(body[visualSampleEntryLength...])
                 let childBoxes = MP4Bytes.boxes(children, start: 0, end: children.count)
                 let existing = Set(childBoxes.map(\.type))
                 if rejectTagged && (existing.contains("sv3d") || existing.contains("st3d")) {
-                    throw SphericalMetadataWriteError.alreadyTagged
+                    throw MP4WriteError.alreadyTagged
                 }
                 let stereo = existing.contains("st3d") ? nil : tags.stereo
                 let projection = existing.contains("sv3d") ? nil : tags.projection

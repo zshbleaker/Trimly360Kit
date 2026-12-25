@@ -8,6 +8,7 @@
 //  `GoProLevelingTests` and `DJIStartLevelingTests`.
 //
 
+import TrimlyMediaKit
 import Foundation
 import simd
 import Testing
@@ -26,7 +27,7 @@ struct SphericalLayoutLevelingTests {
           arguments: [false, true])
     func tiltedRecordingKeepsYawLevel(wideOffsets: Bool) throws {
         let layout = try #require(try SphericalProbeRequest(pathExtension: "360", videoTracks: tracks)
-            .inspect(reading: SphericalDataSource(GoProStub.fileWithGravity(wideOffsets: wideOffsets))).layout)
+            .inspect(reading: MediaDataSource(GoProStub.fileWithGravity(wideOffsets: wideOffsets))).layout)
         let parameters = SphericalKernelParameters(layout: layout)
         let down = Vec3(0, -0.6, 0.8)
         for pitch in [-35.0, 0, 25] {
@@ -42,9 +43,9 @@ struct SphericalLayoutLevelingTests {
     func followsChangingTilt() throws {
         let bytes = GoProStub.fileWithGravity()
         let layout = try #require(try SphericalProbeRequest(pathExtension: "360", videoTracks: tracks)
-            .inspect(reading: SphericalDataSource(bytes)).layout)
+            .inspect(reading: MediaDataSource(bytes)).layout)
         let parameters = SphericalKernelParameters(layout: layout)
-        let data = try #require(try SphericalMotionReader.read(SphericalDataSource(bytes), layout: layout))
+        let data = try #require(try SphericalMotionReader.read(MediaDataSource(bytes), layout: layout))
         let motion = try #require(SphericalMotionCorrection.resolve(.default, layout: layout, data: data))
         #expect(motion.mode == .gravity)
         // Deliberately visit times out of order: a backward seek cannot keep
@@ -72,7 +73,7 @@ struct SphericalLayoutLevelingTests {
     @Test("a GoPro whose start gravity was read levels by default")
     func goProLevelsByDefault() throws {
         let layout = try #require(try SphericalProbeRequest(pathExtension: "360", videoTracks: tracks)
-            .inspect(reading: SphericalDataSource(GoProStub.fileWithGravity(packetCount: 300))).layout)
+            .inspect(reading: MediaDataSource(GoProStub.fileWithGravity(packetCount: 300))).layout)
         #expect(SphericalStabilization.levelsByDefault(layout))
     }
 
@@ -85,7 +86,7 @@ struct SphericalLayoutLevelingTests {
 
     private static func osmo(_ data: Data) throws -> LensCalibration {
         let layout = try SphericalProbeRequest(pathExtension: "osv", videoTracks: [.init(id: 1, width: 3840, height: 3840), .init(id: 2, width: 3840, height: 3840)])
-            .inspect(reading: SphericalDataSource(data)).layout
+            .inspect(reading: MediaDataSource(data)).layout
         guard case let .dualFisheye(_, calibration)? = layout else { throw LayoutError.notDualFisheye }
         return calibration
     }

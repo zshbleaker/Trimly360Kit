@@ -7,6 +7,7 @@
 //  Rec. 709). Values measured on real files are listed in the reader's header.
 //
 
+import TrimlyMediaKit
 import Foundation
 import Testing
 @testable import Trimly360Kit
@@ -33,7 +34,7 @@ struct DJIColorProfileTests {
     private static func mode(_ value: Int) -> [UInt8] { pb.pbVarintField(1, value) }
 
     private static func read(_ payload: [UInt8], entry: String = "djmd") throws -> DJIColorProfile? {
-        try DJIColorProfile.recording(SphericalDataSource(MP4Fixture.metadataFile(
+        try DJIColorProfile.recording(MediaDataSource(MP4Fixture.metadataFile(
             entry: entry, payloads: [payload, [8, 1]], ticks: 1001, timescale: 60000
         ))).color
     }
@@ -80,6 +81,6 @@ struct DJIColorProfileTests {
     func nothingToRead() throws {
         #expect(try Self.read(Self.header(modeMessage: Self.mode(19)), entry: "gpmd") == nil)
         #expect(try Self.read([0x0A, 0xFF]) == nil)
-        #expect(try DJIColorProfile.recording(SphericalDataSource(Data(MP4Fixture.zeros(256)))).color == nil)
+        #expect(try DJIColorProfile.recording(MediaDataSource(Data(MP4Fixture.zeros(256)))).color == nil)
     }
 }

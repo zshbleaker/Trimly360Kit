@@ -22,6 +22,7 @@
 //  Nothing here imports AVFoundation.
 //
 
+import TrimlyMediaKit
 import CoreMedia
 import Foundation
 

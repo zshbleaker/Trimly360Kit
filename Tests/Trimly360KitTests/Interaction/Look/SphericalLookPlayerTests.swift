@@ -6,6 +6,7 @@
 //  layout and asset options, and looking around in it.
 //
 
+import TrimlyMediaKit
 import AVFoundation
 import Foundation
 import Testing
@@ -18,7 +19,7 @@ struct SphericalLookPlayerTests {
         let request = SphericalProbeRequest(pathExtension: "360", videoTracks: [
             .init(id: 1, width: 4096, height: 1344), .init(id: 6, width: 4096, height: 1344),
         ])
-        let layout = try request.inspect(reading: SphericalDataSource(GoProStub.file())).layout
+        let layout = try request.inspect(reading: MediaDataSource(GoProStub.file())).layout
         guard case .goProEAC = layout else {
             Issue.record("expected a GoPro EAC layout, got \(String(describing: layout))")
             return

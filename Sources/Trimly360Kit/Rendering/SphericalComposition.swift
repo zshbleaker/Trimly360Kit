@@ -17,6 +17,7 @@
 //  for what an export has to decide. Both build the same composition.
 //
 
+import TrimlyMediaKit
 import AVFoundation
 import CoreImage
 import Foundation
@@ -303,7 +304,7 @@ public nonisolated enum SphericalComposition {
         }
         let budget = SphericalRenderBudget(lensTextureSizes: try await lensTextureSizes(of: videoTracks, ids: textureIDs))
         let (configuration, context) = try await makeConfiguration(timingTrack, budget)
-        let frameDuration = await SphericalFrameTiming.frameDuration(of: timingTrack) ?? CMTime(value: 1, timescale: 30)
+        let frameDuration = await VideoTrackTiming.frameDuration(of: timingTrack) ?? CMTime(value: 1, timescale: 30)
         let duration = try await playable.load(.duration)
 
         let instruction = SphericalInstruction(

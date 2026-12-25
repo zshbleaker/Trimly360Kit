@@ -1,6 +1,6 @@
 //
 //  ProtobufWireReader.swift
-//  Trimly360Kit
+//  TrimlyMediaKit
 //
 //  The protobuf wire format, read without a schema: the metadata of an
 //  Insta360 trailer and the records of the camd box of a DJI Osmo 360 file
@@ -11,7 +11,7 @@
 
 import Foundation
 
-nonisolated enum ProtobufError: Error, Equatable, Sendable {
+package nonisolated enum ProtobufError: Error, Equatable, Sendable {
     case truncatedVarint
     case varintTooLong
     case truncatedField
@@ -21,36 +21,36 @@ nonisolated enum ProtobufError: Error, Equatable, Sendable {
 /// A field of a protobuf message: its number, its wire type, and its value:
 /// the integer of a varint, the bytes of the other wire types (8 for a 64-bit
 /// field, 4 for a 32-bit one).
-nonisolated struct ProtoField: Sendable {
-    static let varint = 0
-    static let fixed64 = 1
-    static let lengthDelimited = 2
-    static let fixed32 = 5
+package nonisolated struct ProtoField: Sendable {
+    package static let varint = 0
+    package static let fixed64 = 1
+    package static let lengthDelimited = 2
+    package static let fixed32 = 5
 
-    let number: Int
-    let wireType: Int
+    package let number: Int
+    package let wireType: Int
     /// Value of a varint; a negative int32 or int64 reads as its two's
     /// complement, as protobuf writes it.
-    let integer: UInt64
+    package let integer: UInt64
     /// Payload of the wire types 1, 2 and 5.
-    let bytes: Data?
+    package let bytes: Data?
 
-    var isLengthDelimited: Bool { wireType == Self.lengthDelimited }
+    package var isLengthDelimited: Bool { wireType == Self.lengthDelimited }
 
     /// The UTF-8 text of a length-delimited field (lossy), nil for another wire type.
-    var string: String? {
+    package var string: String? {
         guard wireType == Self.lengthDelimited, let bytes else { return nil }
         return String(decoding: bytes, as: UTF8.self)
     }
 
     /// The float of a 32-bit field, nil for another wire type.
-    var float32: Double? {
+    package var float32: Double? {
         guard wireType == Self.fixed32, let bytes, bytes.count == 4 else { return nil }
         return Double(Float(bitPattern: UInt32(littleEndian: bytes.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) })))
     }
 
     /// The value as a number whatever its encoding: a varint, a float or a double.
-    var asDouble: Double? {
+    package var asDouble: Double? {
         switch wireType {
         case Self.varint:
             return Double(integer)
@@ -65,11 +65,11 @@ nonisolated struct ProtoField: Sendable {
     }
 }
 
-nonisolated enum ProtobufWireReader {
+package nonisolated enum ProtobufWireReader {
     /// The fields of the protobuf message `data`, in their order. A truncated
     /// field, or a group (wire types 3 and 4, long deprecated and not in these
     /// messages), ends the message with an error.
-    static func fields(_ data: Data) throws -> [ProtoField] {
+    package static func fields(_ data: Data) throws -> [ProtoField] {
         var fields: [ProtoField] = []
         try scan(data) { fields.append($0) }
         return fields
@@ -77,7 +77,7 @@ nonisolated enum ProtobufWireReader {
 
     /// The fields of the message, stopping silently at the first damaged one:
     /// a record cut by the end of the bytes read keeps the fields before it.
-    static func lenientFields(_ data: Data) -> [ProtoField] {
+    package static func lenientFields(_ data: Data) -> [ProtoField] {
         var fields: [ProtoField] = []
         _ = try? scan(data) { fields.append($0) }
         return fields
@@ -87,7 +87,7 @@ nonisolated enum ProtobufWireReader {
     /// from the message `data` ([2, 6] is the calibration message of the
     /// config of a DJI camd box); nil when a step is missing. A damaged
     /// message has no further field to give.
-    static func path(_ data: Data, _ path: [Int]) -> Data? {
+    package static func path(_ data: Data, _ path: [Int]) -> Data? {
         var message = data
         for number in path {
             guard let next = lenientFields(message).first(where: { $0.number == number && $0.isLengthDelimited })?.bytes else {
@@ -100,7 +100,7 @@ nonisolated enum ProtobufWireReader {
 
     /// The little-endian floats packed in the payload of a length-delimited
     /// field; trailing bytes that make no whole float are left out.
-    static func packedFloats(_ data: Data) -> [Double] {
+    package static func packedFloats(_ data: Data) -> [Double] {
         data.withUnsafeBytes { raw in
             stride(from: 0, to: raw.count - raw.count % 4, by: 4).map {
                 Double(Float(bitPattern: UInt32(littleEndian: raw.loadUnaligned(fromByteOffset: $0, as: UInt32.self))))

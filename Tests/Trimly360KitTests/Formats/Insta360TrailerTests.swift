@@ -9,6 +9,7 @@
 //  Ported from raw360-formats `test/insta360_trailer_test.dart`.
 //
 
+import TrimlyMediaKit
 import Foundation
 import Testing
 @testable import Trimly360Kit

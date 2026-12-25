@@ -12,6 +12,7 @@
 //  THIRD_PARTY_NOTICES.md).
 //
 
+import TrimlyMediaKit
 import Foundation
 
 /// Reads the Spherical Video metadata of an MP4 or MOV file, without needing its
@@ -23,7 +24,6 @@ import Foundation
 /// ``SphericalProbeRequest/inspect(reading:cameras:)`` reads the same metadata
 /// itself; do not call both for one file.
 public nonisolated enum SphericalVideoMetadataReader {
-    private static let chunkLength = 64 * 1024
     /// What is read of one track: its handler, its sample description (the
     /// entry with st3d / sv3d; a mesh projection is the large one) and the
     /// uuid boxes beside its mdia (Spherical Video V1's XML is about 1 KB).
@@ -36,32 +36,6 @@ public nonisolated enum SphericalVideoMetadataReader {
     private static let visualSampleEntries: Set<String> = ["avc1", "avc3", "hvc1", "hev1", "dvh1", "dvhe", "av01", "vp08", "vp09", "mp4v"]
     private static let visualSampleEntryLength = 78
 
-    /// Most top-level boxes listed.
-    private static let maxBoxes = 64
-
-    /// The top-level boxes of the file in order, at most 64: the first 64 KiB in
-    /// one read, then a header read each.
-    ///
-    /// Stops at a box that runs to the end of the file, at a damaged header,
-    /// and at bytes that are no box: a type that is not printable ASCII, such
-    /// as the bare trailer an Insta360 X3 appends after its moov box.
-    ///
-    /// - Throws: The errors of `source` as they are.
-    public static func topLevelBoxes(_ source: any SphericalByteSource) throws -> [TopLevelBox] {
-        var walk = TopLevelWalk(source: source)
-        var boxes: [TopLevelBox] = []
-        var offset: Int64 = 0
-        while boxes.count < maxBoxes {
-            let bytes = try walk.bytes(at: offset, count: 16, readAtLeast: boxes.isEmpty ? chunkLength : 16)
-            guard let header = header(bytes), MP4Bytes.isPrintableType(bytes, 4) else { break }
-            if header.size != 0, header.size < Int64(header.headerLength) { break }
-            boxes.append(TopLevelBox(type: header.type, offset: offset, size: header.size == 0 ? nil : header.size, headerLength: header.headerLength))
-            if header.size == 0 { break }
-            offset += header.size
-        }
-        return boxes
-    }
-
     /// The spherical metadata of the first video track.
     ///
     /// Walks to the movie box and through it by headers, and reads only that
@@ -71,7 +45,7 @@ public nonisolated enum SphericalVideoMetadataReader {
     /// - Returns: Nil when the file is not an MP4, has no movie box, or declares
     ///   nothing.
     /// - Throws: The errors of `source` as they are.
-    public static func read(_ source: any SphericalByteSource) throws -> SphericalVideoMetadata? {
+    public static func read(_ source: any MediaByteSource) throws -> SphericalVideoMetadata? {
         guard let (bytes, track) = try firstVideoTrack(in: source),
               let metadata = videoTrackMetadata(bytes, track), !metadata.isEmpty else { return nil }
         return metadata
@@ -82,7 +56,7 @@ public nonisolated enum SphericalVideoMetadataReader {
     ///
     /// - Returns: The boxes; all nil when the file has none.
     /// - Throws: The errors of `source` as they are.
-    public static func readTags(_ source: any SphericalByteSource) throws -> SphericalVideoTags {
+    public static func readTags(_ source: any MediaByteSource) throws -> SphericalVideoTags {
         guard let (bytes, track) = try firstVideoTrack(in: source) else { return SphericalVideoTags() }
         let children = MP4Bytes.boxes(bytes, start: track.payloadStart, end: track.end)
         let entry = children.first(where: { $0.type == "mdia" }).flatMap { media in
@@ -101,7 +75,7 @@ public nonisolated enum SphericalVideoMetadataReader {
         )
     }
 
-    private static func firstVideoTrack(in source: SphericalByteSource) throws -> ([UInt8], MP4Bytes.Box)? {
+    private static func firstVideoTrack(in source: MediaByteSource) throws -> ([UInt8], MP4Bytes.Box)? {
         guard let moov = try moovRange(source) else { return nil }
         var walker = MP4BoxWalker(source: source)
         for trak in try walker.children(in: moov.payload) where trak.type == "trak" {
@@ -127,8 +101,8 @@ public nonisolated enum SphericalVideoMetadataReader {
 
     /// The moov box of the file, located without reading any of it: found
     /// among the top-level boxes, its end clipped to the file.
-    static func moovRange(_ source: SphericalByteSource) throws -> MP4BoxRange? {
-        guard let moov = try topLevelBoxes(source).first(where: { $0.type == "moov" }) else { return nil }
+    static func moovRange(_ source: MediaByteSource) throws -> MP4BoxRange? {
+        guard let moov = try MP4Container.topLevelBoxes(source).first(where: { $0.type == "moov" }) else { return nil }
         let remaining = source.length - moov.offset
         guard remaining >= Int64(moov.headerLength) else { return nil }
         let size = min(moov.size ?? remaining, remaining)
@@ -172,52 +146,6 @@ public nonisolated enum SphericalVideoMetadataReader {
             metadata.projection = metadata.projection ?? v1.projection
         }
         return metadata
-    }
-
-    // MARK: - Walking
-
-    private struct Header {
-        var size: Int64
-        var type: String
-        var headerLength: Int
-    }
-
-    private static func header(_ bytes: [UInt8]) -> Header? {
-        guard bytes.count >= 8 else { return nil }
-        let size = MP4Bytes.u32(bytes, 0)
-        let type = MP4Bytes.fourCC(bytes, 4)
-        if size != 1 { return Header(size: Int64(size), type: type, headerLength: 8) }
-        guard bytes.count >= 16 else { return nil }
-        let large = MP4Bytes.u64(bytes, 8)
-        guard large <= UInt64(Int64.max) else { return nil }
-        return Header(size: Int64(large), type: type, headerLength: 16)
-    }
-
-    /// Reads a file a chunk at a time: a request inside the last chunk read
-    /// costs nothing.
-    private struct TopLevelWalk {
-        let source: SphericalByteSource
-        private var chunk: [UInt8] = []
-        private var chunkOffset: Int64 = 0
-        private var chunkReachesEnd = false
-
-        init(source: SphericalByteSource) { self.source = source }
-
-        /// At most `count` bytes from `offset`, from the last bytes read when
-        /// they hold them, else read with at least `readAtLeast` bytes.
-        mutating func bytes(at offset: Int64, count: Int, readAtLeast: Int) throws -> [UInt8] {
-            let local = offset - chunkOffset
-            if local >= 0, local <= Int64(chunk.count), Int(local) + count <= chunk.count || chunkReachesEnd {
-                let start = Int(local)
-                return Array(chunk[start..<min(start + count, chunk.count)])
-            }
-            let requested = max(count, readAtLeast)
-            let bytes = [UInt8](try source.read(at: offset, count: requested))
-            chunk = bytes.count > requested ? Array(bytes[0..<requested]) : bytes
-            chunkOffset = offset
-            chunkReachesEnd = chunk.count < requested
-            return Array(chunk[0..<min(count, chunk.count)])
-        }
     }
 
     // MARK: - Parsing

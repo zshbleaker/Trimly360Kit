@@ -12,6 +12,7 @@
 //  capping a Mac context reproduces it exactly (`belowTheLensesNothingIsDrawn`).
 //
 
+import TrimlyMediaKit
 import CoreImage
 import CoreVideo
 import Foundation
@@ -54,7 +55,7 @@ struct SphericalRenderMemoryTests {
     @Test("a composition's context carries the target its lenses need, shared per output space and target")
     func compositionContext() {
         func context(_ sizes: [CGSize], transfer: String? = nil) -> CIContext {
-            let color = SphericalSourceColor(extensions: transfer.map { [kCVImageBufferTransferFunctionKey as String: $0] } ?? [:])
+            let color = VideoColorInfo.classify(extensions: transfer.map { [kCVImageBufferTransferFunctionKey as String: $0] } ?? [:])
             return SphericalRenderConfiguration.ungraded(color, budget: .init(lensTextureSizes: sizes)).context
         }
         let x5 = [CGSize(width: 3840, height: 3840), CGSize(width: 3840, height: 3840)]

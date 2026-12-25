@@ -8,6 +8,7 @@
 //  a later track.
 //
 
+import TrimlyMediaKit
 import Foundation
 import Testing
 @testable import Trimly360Kit
@@ -134,20 +135,20 @@ struct MP4MoovWalkTests {
 
     @Test("a file with no moov, or no such track, has no samples")
     func noSamples() throws {
-        #expect(try MP4SampleTable.samples(SphericalDataSource(Data(MP4Fixture.zeros(512))), entry: "djmd").isEmpty)
-        #expect(try MP4SampleTable.samples(SphericalDataSource(Self.metadataFile(entry: "gpmd", payloads: Self.payloads(3))), entry: "djmd").isEmpty)
+        #expect(try MP4SampleTable.samples(MediaDataSource(Data(MP4Fixture.zeros(512))), entry: "djmd").isEmpty)
+        #expect(try MP4SampleTable.samples(MediaDataSource(Self.metadataFile(entry: "gpmd", payloads: Self.payloads(3))), entry: "djmd").isEmpty)
     }
 
     @Test("the track itself has a justified cap: one past it is reported as such, not as missing motion")
     func trackTooLarge() throws {
         let giant = MP4Fixture.paddedMetadataTrack("gpmd", bulk: MP4SampleTable.maxTrackLength, trackID: 1)
         let data = MP4Fixture.file(MP4Fixture.moov([giant]), moovAtEnd: true)
-        #expect(throws: SphericalMotionReadError.self) {
-            try MP4SampleTable.samples(SphericalDataSource(data), entry: "gpmd")
+        #expect(throws: MP4ReadError.self) {
+            try MP4SampleTable.samples(MediaDataSource(data), entry: "gpmd")
         }
         do {
-            _ = try MP4SampleTable.samples(SphericalDataSource(data), entry: "gpmd")
-        } catch let SphericalMotionReadError.sampleTableTooLarge(size) {
+            _ = try MP4SampleTable.samples(MediaDataSource(data), entry: "gpmd")
+        } catch let MP4ReadError.sampleTableTooLarge(size) {
             #expect(size > Int64(MP4SampleTable.maxTrackLength))
         } catch {
             Issue.record("unexpected \(error)")
@@ -157,8 +158,8 @@ struct MP4MoovWalkTests {
     @Test("a moov that ends before its declared size is a truncated read")
     func truncatedMoov() {
         let data = MP4Fixture.file(MP4Fixture.moov([Self.video(children: [], bulk: 0)]), moovAtEnd: true)
-        #expect(throws: SphericalMotionReadError.truncatedMoov) {
-            try MP4SampleTable.samples(SphericalDataSource(Data(data.dropLast(10))), entry: "djmd")
+        #expect(throws: MP4ReadError.truncatedMoov) {
+            try MP4SampleTable.samples(MediaDataSource(Data(data.dropLast(10))), entry: "djmd")
         }
     }
 
@@ -169,7 +170,7 @@ struct MP4MoovWalkTests {
             let data = Self.metadataFile(
                 entry: "djmd", payloads: payloads, perChunk: perChunk, leading: [Self.video(children: [], bulk: 64 * 1024)]
             )
-            let full = try MP4SampleTable.samples(SphericalDataSource(data), entry: "djmd")
+            let full = try MP4SampleTable.samples(MediaDataSource(data), entry: "djmd")
             let source = RecordingByteSource(data)
             let head = try MP4SampleTable.firstSamples(source, entry: "djmd", count: 5)
             #expect(head == Array(full.prefix(5)), "perChunk \(perChunk)")
@@ -183,8 +184,8 @@ struct MP4MoovWalkTests {
     @Test("fewer samples than asked for are all of them; none is none")
     func firstSamplesShortTable() throws {
         let data = Self.metadataFile(entry: "djmd", payloads: Self.payloads(3))
-        #expect(try MP4SampleTable.firstSamples(SphericalDataSource(data), entry: "djmd", count: 5).count == 3)
-        #expect(try MP4SampleTable.firstSamples(SphericalDataSource(data), entry: "gpmd", count: 5).isEmpty)
-        #expect(try MP4SampleTable.firstSamples(SphericalDataSource(Data(MP4Fixture.zeros(64))), entry: "djmd", count: 5).isEmpty)
+        #expect(try MP4SampleTable.firstSamples(MediaDataSource(data), entry: "djmd", count: 5).count == 3)
+        #expect(try MP4SampleTable.firstSamples(MediaDataSource(data), entry: "gpmd", count: 5).isEmpty)
+        #expect(try MP4SampleTable.firstSamples(MediaDataSource(Data(MP4Fixture.zeros(64))), entry: "djmd", count: 5).isEmpty)
     }
 }

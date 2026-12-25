@@ -9,6 +9,7 @@
 //  it was made from.
 //
 
+import TrimlyMediaKit
 import CoreImage
 import CoreVideo
 import Foundation

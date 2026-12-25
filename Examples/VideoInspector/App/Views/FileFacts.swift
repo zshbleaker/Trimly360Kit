@@ -8,6 +8,7 @@
 
 import SwiftUI
 import Trimly360Kit
+import TrimlyMediaKit
 
 struct FileFacts: View {
     let inspection: SphericalInspection

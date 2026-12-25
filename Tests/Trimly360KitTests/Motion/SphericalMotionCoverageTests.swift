@@ -8,6 +8,7 @@
 //  cut it there is tested with them.
 //
 
+import TrimlyMediaKit
 import Foundation
 import simd
 import Testing
@@ -55,7 +56,7 @@ struct SphericalMotionCoverageTests {
         let geometry = GoProEACGeometry(trackWidth: 4096, trackHeight: 1344, startDown: Vec3(0, -1, 0))
         let layout = SphericalLayout.goProEAC(geometry, faceTracks: FaceTrackPair(first: 1, second: 6))
         // The whole recording, and the same read stopped after its first packet, four frames in.
-        let complete = try #require(try SphericalMotionReader.read(SphericalDataSource(GoProStub.turningFile()), layout: layout))
+        let complete = try #require(try SphericalMotionReader.read(MediaDataSource(GoProStub.turningFile()), layout: layout))
         let track = try #require(complete.track)
         let gravity = try #require(complete.gravity)
         let data = SphericalMotionData(

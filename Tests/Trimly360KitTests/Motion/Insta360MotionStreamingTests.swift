@@ -6,6 +6,7 @@
 //  attitude track that stops before the recording does says so.
 //
 
+import TrimlyMediaKit
 import Foundation
 import simd
 import Testing
@@ -40,10 +41,10 @@ struct Insta360MotionStreamingTests {
     func chunkedFusionEqualsWholeBuffer() throws {
         let data = Self.file(samples: 3000)
         let whole = try #require(try Insta360MotionReader.read(
-            SphericalDataSource(data), chunkSamples: 1_000_000
+            MediaDataSource(data), chunkSamples: 1_000_000
         ))
         for chunk in [1, 7, 64, 2999, 3000] {
-            let chunked = try #require(try Insta360MotionReader.read(SphericalDataSource(data), chunkSamples: chunk))
+            let chunked = try #require(try Insta360MotionReader.read(MediaDataSource(data), chunkSamples: chunk))
             #expect(Self.samplesEqual(whole, chunked), "chunk of \(chunk) samples")
             #expect(!chunked.isTruncated)
         }
@@ -53,7 +54,7 @@ struct Insta360MotionStreamingTests {
     func recordBeyondTheLimitIsTruncated() throws {
         let data = Self.file(samples: 3000)
         let track = try #require(try Insta360MotionReader.read(
-            SphericalDataSource(data), maxImuBytes: 1000 * 20, chunkSamples: 128
+            MediaDataSource(data), maxImuBytes: 1000 * 20, chunkSamples: 128
         ))
         #expect(track.isTruncated)
         // 1000 samples: the last at 0.999 s after the first one's stamp.
@@ -64,7 +65,7 @@ struct Insta360MotionStreamingTests {
         #expect(track.smoothed(timeConstant: 0.6).isTruncated)
         #expect(track.decimated(maximumRate: 10).isTruncated)
 
-        let whole = try #require(try Insta360MotionReader.read(SphericalDataSource(data)))
+        let whole = try #require(try Insta360MotionReader.read(MediaDataSource(data)))
         #expect(!whole.isTruncated)
         #expect(whole.covers(whole.endTime + 100), "a complete track clamps at its ends as before")
     }
@@ -72,7 +73,7 @@ struct Insta360MotionStreamingTests {
     @Test("a truncated track is part of the telemetry's identity")
     func truncationChangesTheDigest() throws {
         let data = Self.file(samples: 1000)
-        let full = try #require(try Insta360MotionReader.read(SphericalDataSource(data)))
+        let full = try #require(try Insta360MotionReader.read(MediaDataSource(data)))
         let cut = SphericalMotionTrack(samples: full.samples, worldDown: full.worldDown, isTruncated: true)!
         #expect(SphericalMotionData(track: full) != SphericalMotionData(track: cut))
     }

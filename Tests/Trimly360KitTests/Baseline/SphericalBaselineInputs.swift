@@ -8,6 +8,7 @@
 //
 
 #if os(macOS)
+import TrimlyMediaKit
 import Foundation
 import simd
 @testable import Trimly360Kit
@@ -17,7 +18,7 @@ nonisolated struct SphericalBaselineInput: Sendable {
     var request: SphericalProbeRequest
     var bytes: Data
 
-    var source: SphericalDataSource { SphericalDataSource(bytes) }
+    var source: MediaDataSource { MediaDataSource(bytes) }
 
     func layout() throws -> SphericalLayout? {
         try request.inspect(reading: source).layout

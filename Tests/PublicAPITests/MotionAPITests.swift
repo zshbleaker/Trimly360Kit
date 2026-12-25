@@ -5,6 +5,7 @@
 //  Telemetry a caller has stored and rebuilt, and the rotation it gives a frame.
 //
 
+import TrimlyMediaKit
 import Foundation
 import simd
 import Testing
@@ -13,7 +14,7 @@ import Trimly360Kit
 struct MotionAPITests {
     private func goProLayout() throws -> SphericalLayout {
         let tracks = [SphericalProbe.VideoTrack(id: 1, width: 4096, height: 1344), .init(id: 6, width: 4096, height: 1344)]
-        return try #require(try SphericalProbeRequest(pathExtension: "360", videoTracks: tracks).inspect(reading: SphericalDataSource(Data())).layout)
+        return try #require(try SphericalProbeRequest(pathExtension: "360", videoTracks: tracks).inspect(reading: MediaDataSource(Data())).layout)
     }
 
     /// A camera that rolls 10° about its lens axis in a second, with the world's
@@ -43,7 +44,7 @@ struct MotionAPITests {
         let layout = try goProLayout()
         #expect(SphericalMotionReader.mayHaveMotion(layout))
         #expect(!SphericalMotionReader.mayHaveMotion(.equirectangular(.full)))
-        #expect(try SphericalMotionReader.read(SphericalDataSource(Data()), layout: layout) == nil)
+        #expect(try SphericalMotionReader.read(MediaDataSource(Data()), layout: layout) == nil)
 
         let geometry = layout.geometry
         let motion = SphericalMotionData(track: try track(isTruncated: true))
@@ -75,13 +76,13 @@ struct MotionAPITests {
     }
 
     @Test func aFailedReadIsNotMissingTelemetry() {
-        let error = SphericalMotionReadError.sampleTableTooLarge(size: 1 << 30)
+        let error = MP4ReadError.sampleTableTooLarge(size: 1 << 30)
         #expect(error != .truncatedMoov)
         #expect(error.description.contains("1073741824"))
         // A movie box that says it is longer than the file.
         let cut = SyntheticMP4.uint32(4096) + Data("moov".utf8) + Data(count: 64)
-        #expect(throws: SphericalMotionReadError.truncatedMoov) {
-            _ = try SphericalMotionReader.read(SphericalDataSource(cut), layout: try goProLayout())
+        #expect(throws: MP4ReadError.truncatedMoov) {
+            _ = try SphericalMotionReader.read(MediaDataSource(cut), layout: try goProLayout())
         }
     }
 }

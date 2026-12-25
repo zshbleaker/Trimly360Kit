@@ -3,6 +3,26 @@
 All notable changes to this package are described here. It follows
 [Semantic Versioning](https://semver.org).
 
+## [2.0.0] - 2026-12-25
+
+- Probe results (layout, calibration, camera body): unchanged.
+- Telemetry (samples, clock origin, axes, fusion): unchanged.
+- Default colour and frame timing: unchanged.
+
+### Breaking changes
+
+- Add and import the independent `TrimlyMediaKit` product for camera profiles,
+  `CameraBody`, `CameraRecording`, `DJIRecordingEdges`, `SensorWindow`,
+  `RawSphericalFormat`, `TopLevelBox` and byte access.
+- Use `MediaByteSource`, `MediaDataSource`, `MediaInputError` and
+  `CameraFileExtensions` in place of the Spherical-prefixed names.
+  `LocalSphericalByteSource` becomes `LocalMediaByteSource`.
+- Use `MP4Container.topLevelBoxes`, `rewritableMoov` and `rewriteTail`.
+  Catch `MP4ReadError` and `MP4WriteError` in place of `SphericalMotionReadError`
+  and `SphericalMetadataWriteError`.
+- The default configuration uses `VideoColorInfo`, `VideoTrackTiming` and
+  `MediaRenderContext`. No LUT runtime is required.
+
 ## [1.1.0] - 2026-12-25
 
 What the same file gives now:
@@ -79,5 +99,6 @@ The first version.
 - iOS, macOS, tvOS or visionOS 26 or later, a Swift 6.2 toolchain or later. Tests
   run on macOS only.
 
+[2.0.0]: https://github.com/zshbleaker/Trimly360Kit/releases/tag/2.0.0
 [1.1.0]: https://github.com/zshbleaker/Trimly360Kit/releases/tag/1.1.0
 [1.0.0]: https://github.com/zshbleaker/Trimly360Kit/releases/tag/1.0.0

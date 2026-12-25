@@ -1,16 +1,15 @@
 //
-//  SphericalMotionReadError.swift
-//  Trimly360Kit
+//  MP4ReadError.swift
+//  TrimlyMediaKit
 //
-//  The failures of a telemetry read that are the file's, not the byte source's.
+//  Failures while reading the file's metadata sample tables.
 //
 
-/// Why the telemetry of a file could not be read, as opposed to there being
-/// none (``SphericalMotionReader/read(_:layout:)`` returns nil then).
+/// A corrupt or oversized sample table. A missing track is a normal result.
 ///
 /// `description` is plain English for logs. It is no `LocalizedError`: a caller that
 /// shows it writes its own sentence.
-public nonisolated enum SphericalMotionReadError: Error, CustomStringConvertible, Equatable {
+public nonisolated enum MP4ReadError: Error, CustomStringConvertible, Equatable {
     /// The tables of the metadata track are larger than the library reads
     /// (32 MiB, about 11 hours at 50 fps); `size` is their length in bytes.
     case sampleTableTooLarge(size: Int64)
@@ -20,9 +19,9 @@ public nonisolated enum SphericalMotionReadError: Error, CustomStringConvertible
     public var description: String {
         switch self {
         case let .sampleTableTooLarge(size):
-            "Motion metadata track is \(size) bytes, above the \(MP4SampleTable.maxTrackLength)-byte limit."
+            "Metadata track is \(size) bytes, above the \(MP4SampleTable.maxTrackLength)-byte limit."
         case .truncatedMoov:
-            "Motion metadata moov ended before its declared size."
+            "Movie box (moov) ended before its declared size."
         }
     }
 }

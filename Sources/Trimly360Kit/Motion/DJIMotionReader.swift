@@ -25,6 +25,7 @@
 //  Pure logic: Foundation and simd only.
 //
 
+import TrimlyMediaKit
 import Foundation
 import simd
 
@@ -38,7 +39,7 @@ nonisolated enum DJIMotionReader {
     private static let attitudePath = [3, 2]
     private static let attitudeField = 9
 
-    static func read(_ source: any SphericalByteSource) throws -> SphericalMotionTrack? {
+    static func read(_ source: any MediaByteSource) throws -> SphericalMotionTrack? {
         let all = try MP4SampleTable.samples(source, entry: "djmd")
         guard !all.isEmpty else { return nil }
         let total = all.reduce(0) { $0 + max(0, $1.size) }
@@ -72,11 +73,11 @@ nonisolated enum DJIMotionReader {
     /// samples are read (`MP4SampleTable.firstSamples`). Nil without one;
     /// a track too large or a moov truncated is nil here too — the telemetry
     /// read reports it.
-    static func startDown(_ source: any SphericalByteSource) throws -> Vec3? {
+    static func startDown(_ source: any MediaByteSource) throws -> Vec3? {
         let samples: [MP4SampleTable.Sample]
         do {
             samples = try MP4SampleTable.firstSamples(source, entry: "djmd", count: maxStartSamples)
-        } catch is SphericalMotionReadError {
+        } catch is MP4ReadError {
             return nil
         }
         let fitting = samples.filter { MP4SampleTable.fits($0, length: source.length, maximumSize: maxSampleBytes) }

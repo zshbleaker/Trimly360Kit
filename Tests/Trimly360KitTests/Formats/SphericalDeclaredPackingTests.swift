@@ -7,6 +7,7 @@
 //  under) would be unwrapped as one sphere.
 //
 
+import TrimlyMediaKit
 import CoreMedia
 import Foundation
 import Testing
@@ -46,7 +47,7 @@ struct SphericalDeclaredPackingTests {
         func layout(_ projection: DeclaredProjection?, _ packing: DeclaredViewPacking?) throws -> SphericalLayout? {
             try SphericalProbeRequest(
                 pathExtension: "mov", videoTracks: tracks, declaredProjection: projection, declaredViewPacking: packing
-            ).inspect(reading: SphericalDataSource(monoBoxes)).layout
+            ).inspect(reading: MediaDataSource(monoBoxes)).layout
         }
         #expect(try layout(.equirectangular, nil) == .equirectangular(.full))
         #expect(try layout(.equirectangular, .sideBySide) == nil)

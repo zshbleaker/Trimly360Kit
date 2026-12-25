@@ -7,6 +7,7 @@
 //  (`PTCL`). The non-log fixtures copy the shape of a HERO9 and a MAX file.
 //
 
+import TrimlyMediaKit
 import Foundation
 import Testing
 @testable import Trimly360Kit
