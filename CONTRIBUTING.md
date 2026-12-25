@@ -4,31 +4,57 @@
 
 ```text
 Package.swift
-  IO/                     local, in-memory and caller-provided byte sources
-  Formats/                MP4 access, camera bodies, profiles, recording boundaries
-  Color/ and Timing/      video encoding and frame duration
-  Rendering/              shared Core Image contexts
-  Probe/                  camera file extensions and input errors
 Sources/Trimly360Kit/     the dynamic library; depends on the package TrimlyMediaKit (its own repository)
+  Geometry/               maths, lens models and calibration values, one view, projections of an output
+  Model/                  what a file holds: the layout, and where a direction is in it
+  Formats/                calibration, gravity, attitude and projection tags in files
+  Motion/                 attitude and gravity over time, stabilization
   Probe/                  from tracks and bytes to a layout: requests, rules, outcomes
-  Formats/                calibration, gravity and projection tags
-  Model/                  layouts, lens calibration, gravity over time, views, export modes
-  Geometry/               frames, lens models, levelling, where a direction is in the source
-  Motion/                 the camera's attitude: readers, fusion, evaluation, stabilization
-  Path/                   the view over time: keys, recording a drag, storing it
+  Path/                   the view over time: paths, clip timeline, recording, the live view
+  Export/                 what is written: export modes and sizes, render and still specs, audio choice
   Rendering/              the stitch: kernels, compositor, composition, colour
   Preview/                a preview that draws its frames itself, so that a drag is not late
   Stills/                 thumbnails, analysis frames, several views at once
   Interaction/            look gestures, and a picture that surrounds the viewer
   Apple/                  files and assets: opening one, making a request from an `AVAsset`
   Resources/              the privacy manifest, the only resource
-Tests/Trimly360KitTests/  tests that may use @testable
+  SphericalLog.swift      where messages go
+Tests/Trimly360KitTests/  tests that may use @testable, in folders named like those above
 Tests/PublicAPITests/     what a caller can do with a plain import
 Examples/VideoInspector/  a SwiftUI app for macOS and iOS
 Tools/                    test script
 ```
 
 The DocC catalog is in `Sources/Trimly360Kit/Trimly360Kit.docc`.
+
+## Order of the layers
+
+The folders of the library depend on each other in one direction only. A folder
+may name the types of its own and of the folders on its line, and
+`SphericalLog.swift`, which every folder may use. Subfolders count as their folder.
+
+| Folder | May use |
+|---|---|
+| `Geometry/` | nothing |
+| `Model/` | Geometry |
+| `Formats/` | Geometry, Model |
+| `Motion/` | Geometry, Model, Formats |
+| `Probe/` | Geometry, Model, Formats |
+| `Path/` | Geometry, Motion |
+| `Export/` | Geometry, Model, Motion, Path |
+| `Rendering/` | Geometry, Model, Motion, Path, Export |
+| `Preview/` | Geometry, Model, Motion, Path, Export, Rendering |
+| `Stills/` | Geometry, Model, Motion, Path, Export, Rendering |
+| `Interaction/` | Geometry, Model, Motion, Path, Export, Rendering, Preview |
+| `Apple/` | Geometry, Model, Formats, Motion, Probe |
+
+So reading a file and computing geometry knows nothing of paths, exports, drawing
+or gestures. `LayerOrderTests` holds this table and reads it against the sources:
+a new folder gets a line in the table there and here. It lists the few uses that
+still break the order; one that goes away has to be struck from the list, and none
+is added. The test sees the names of types, not the members that an extension in
+one folder adds to a type of another, so put such an extension where its callers
+may see it.
 
 ## Testing
 
@@ -103,8 +129,8 @@ shows the same.
 - What a file is, its geometry and its telemetry are found out without AVFoundation's
   decoders, Core Image or a GPU. Only `Rendering/`, `Preview/`, `Stills/` and
   `Interaction/` render.
-- A formula in `SphericalKernel.swift` has a twin in Swift under `Geometry/` or
-  `Formats/`. Change both; the tests compare them. Each kernel is compiled from its
+- A formula in `SphericalKernel.swift` has a twin in Swift under `Geometry/`.
+  Change both; the tests compare them. Each kernel is compiled from its
   own source string.
 - A value read from a file is checked before it is used in arithmetic, an index
   or a conversion. A damaged file never traps.
