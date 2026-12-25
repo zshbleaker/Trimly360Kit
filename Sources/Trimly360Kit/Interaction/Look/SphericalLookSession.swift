@@ -25,7 +25,8 @@ public typealias SphericalPathChanges = [SphericalViewTimeline<UUID>.Target: Sph
 /// own player and the ``LiveSphericalView`` its composition reads.
 ///
 /// A player that never records conforms to ``SphericalNonRecordingLookPlayer`` instead,
-/// and writes only the other members.
+/// and writes only the other members. One that only shows a video, and stores nothing,
+/// conforms to ``SphericalViewingPlayer`` and writes none of them.
 ///
 /// ## Recording
 ///
