@@ -4,6 +4,17 @@ All notable changes to this package are described here. It follows
 [Semantic Versioning](https://semver.org), with one exception: 2.1.0 is a minor
 version that breaks the API.
 
+## [2.2.1] - 2026-12-25
+
+What the same file gives now:
+
+- Probe results (layout, calibration, camera body): unchanged.
+- Telemetry (samples, clock origin, axes, fusion): unchanged.
+- Default colour and frame timing: unchanged.
+
+Accepts TrimlyMediaKit 1.x releases starting at 1.1.0, so hosts can share newer
+compatible MediaKit releases with TrimlyLUTKit.
+
 ## [2.2.0] - 2026-12-25
 
 What the same file gives now:
@@ -215,6 +226,8 @@ The first version.
 - iOS, macOS, tvOS or visionOS 26 or later, a Swift 6.2 toolchain or later. Tests
   run on macOS only.
 
+[2.2.1]: https://github.com/zshbleaker/Trimly360Kit/releases/tag/2.2.1
+[2.2.0]: https://github.com/zshbleaker/Trimly360Kit/releases/tag/2.2.0
 [2.1.0]: https://github.com/zshbleaker/Trimly360Kit/releases/tag/2.1.0
 [2.0.1]: https://github.com/zshbleaker/Trimly360Kit/releases/tag/2.0.1
 [2.0.0]: https://github.com/zshbleaker/Trimly360Kit/releases/tag/2.0.0

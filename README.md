@@ -49,7 +49,7 @@ With SwiftPM, in `Package.swift`:
 ```swift
 platforms: [.macOS(.v26), .iOS(.v26)],  // and .tvOS(.v26), .visionOS(.v26)
 dependencies: [
-    .package(url: "https://github.com/zshbleaker/Trimly360Kit", from: "2.2.0"),
+    .package(url: "https://github.com/zshbleaker/Trimly360Kit", from: "2.2.1"),
     .package(url: "https://github.com/zshbleaker/TrimlyMediaKit", from: "1.1.0"),
 ],
 targets: [
@@ -62,7 +62,7 @@ targets: [
 
 In Xcode: File > Add Package Dependencies, enter
 `https://github.com/zshbleaker/Trimly360Kit`, keep the rule Up to Next Major
-Version from 2.2.0, and add the `Trimly360Kit` product to your target. Add
+Version from 2.2.1, and add the `Trimly360Kit` product to your target. Add
 `https://github.com/zshbleaker/TrimlyMediaKit` the same way, for the files that
 `import TrimlyMediaKit`.
 

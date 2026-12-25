@@ -286,7 +286,7 @@
 		B10000000000000000000612 /* XCRemoteSwiftPackageReference "TrimlyMediaKit" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/zshbleaker/TrimlyMediaKit";
-			requirement = {kind = upToNextMinorVersion; minimumVersion = 1.1.0; };
+			requirement = {kind = upToNextMajorVersion; minimumVersion = 1.1.0; };
 		};
 /* End XCRemoteSwiftPackageReference section */
 
