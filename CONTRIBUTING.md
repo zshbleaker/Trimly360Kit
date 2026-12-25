@@ -80,8 +80,9 @@ test and the text together.
 **Stored encodings stay.** Callers keep these values in their own files and
 databases: `SphericalProbeRequest`, `SphericalLayout` with everything in it
 (calibration, face geometry, bounds), `SphericalView`, `SphericalViewPath`,
-`SphericalStabilization`, `SphericalExportMode`, `SphericalFrameSpec` and the raw
-values of the enums in them. Keys, raw values and defaults for missing keys do not
+`SphericalStabilization`, `SphericalExportMode` with the text of `ReframedAspect`
+and `ReframedResolution`, `SphericalFrameSpec` and the raw values of the enums in
+them. Keys, raw values and defaults for missing keys do not
 change, and an older record keeps decoding. `StoredEncodingTests` and the Codable
 tests hold the bytes. `SphericalFrameSpec.cacheKey` names stored pictures: change
 its version only when a still has to look different, because every stored still is
@@ -124,6 +125,8 @@ shows the same.
 - Make something `public` only when a caller outside of the package needs it,
   give it a documentation comment that says what the caller must know, and use it
   in a test in `PublicAPITests`.
+- A decision that belongs to one product, such as which sizes it offers, what its
+  list marks or where its panel stands, is a parameter or stays in that product.
 - What a file is, its geometry and its telemetry are found out without AVFoundation's
   decoders, Core Image or a GPU. Only `Rendering/`, `Preview/`, `Stills/` and
   `Interaction/` render.

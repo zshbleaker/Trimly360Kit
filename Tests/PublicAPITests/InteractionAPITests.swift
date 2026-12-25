@@ -211,15 +211,5 @@ struct InteractionAPITests {
         #expect(near.reset() == look)
     }
 
-    @Test func controlsBeforeTheViewer() {
-        typealias Placement = SphericalImmersiveControlsPlacement
-        let head = Placement.Head(position: Vec3(0, 1.6, 0), ahead: Vec3(0, 0, -1), right: Vec3(1, 0, 0))
-        #expect(head.seen(from: head).ahead.z < -0.999 && head.right == Vec3(1, 0, 0))
-        var placement = Placement(before: head)
-        #expect(!placement.isMoving && placement.position.z < -1 && placement.position.y < head.position.y)
-        #expect(placement.orientation.vector.w > 0.9)
-        placement.follow(.init(position: head.position, ahead: Vec3(1, 0, 0), right: Vec3(0, 0, 1)), seconds: 1.0 / 90)
-        #expect(placement.isMoving)
-    }
 }
 #endif

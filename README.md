@@ -126,6 +126,10 @@ An export hands a `SphericalRenderSpec` to the composition instead: the layout, 
 path of the view, the stabilization, and whether a flat video or the whole sphere is
 written. See [Rendering](Sources/Trimly360Kit/Trimly360Kit.docc/Rendering.md).
 
+A flat video has any shape from 1:4 to 4:1 (`ReframedAspect`) and any long edge
+(`ReframedResolution`). The library names 16:9, 9:16 and square, and 1080p, 1440p
+and 4K; which of them or others an app offers is its own list.
+
 ## A byte source of your own
 
 The library reads the container through a `MediaByteSource`: a length and a

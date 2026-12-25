@@ -19,7 +19,6 @@ struct ViewAPITests {
         #expect(view.yawDegrees == -90 && view.pitchDegrees == 90 && view.fovDegrees == SphericalView.fovRange.lowerBound)
         #expect(SphericalView() == .front && SphericalView().fovDegrees == SphericalView.defaultFOV)
         #expect(SphericalView.presets == [.front, .back, .left, .right, .up, .down])
-        #expect(SphericalView.analysisDirections.count == 4)
     }
 
     @Test func aPathMovesThroughItsKeys() throws {
@@ -33,6 +32,11 @@ struct ViewAPITests {
         #expect(SphericalViewPath(.left).setting(.up, at: 1) == SphericalViewPath(.up))
         #expect(SphericalViewPath(.left).laterKeysLost(from: path) == 1)
         #expect(SphericalViewPath.fitting([path], otherKeys: 0) == [path])
+        var budget = SphericalViewPath.KeyBudget.default
+        #expect(budget == .init() && budget.keysPerPath == 2_000 && budget.keysPerFile == 6_000 && budget.minimumKeysPerPath == 200)
+        budget.keysPerPath = 1
+        // A path keeps its ends, whatever the limit.
+        #expect(SphericalViewPath.fitting([path], otherKeys: 0, budget: budget) == [path])
         #expect(SphericalViewPath(keys: []) == nil)
     }
 
@@ -47,19 +51,15 @@ struct ViewAPITests {
         #expect(timeline.path(over: 0...1) == .init(.left))
         timeline.endHoldTolerance = 0.1
         #expect(timeline.editTarget(at: 6.05) == .clip(2))
-        #expect(SphericalClipViewKind(path: .init(.left), filePath: .init(.front), start: 0, end: 4, isScreenshot: false) == .ownView)
+        let first = timeline.entries[0]
+        #expect(first.id == 1 && first.start == 0 && first.end == 4 && first.path == .init(.left))
+        #expect(timeline.defaultPath == .init(.front))
 
         var edited = timeline
         edited.setPath(.init(.up), for: .clip(2))
         #expect(edited.changedPaths(since: timeline) == [.clip(2): .init(.up)] && edited.path(for: .clip(2)) == .init(.up))
         let command = timeline.recording([.init(time: 9, view: .back)], kind: .discrete)
         #expect(command.resolve(at: 10) == .back)
-
-        // Someone who may not edit still looks around.
-        var look = SphericalLocalLook<Int>()
-        #expect(look.absorb([.fileDefault: .init(.down), .clip(1): .init(.up)], clipsToo: true).isEmpty)
-        #expect(look.outsideClips == .init(.down) && look.clips == [1: .init(.up)])
-        #expect(timeline.overlaid(by: look).resolve(at: 1) == .up)
     }
 
     @Test func clipsAreKnownByTheCallersIds() throws {
@@ -104,6 +104,16 @@ struct ViewAPITests {
         #expect(mode.exportRenderSize == RenderSize(width: 1920, height: 1080) && SphericalExportMode.previewRenderSize == mode.exportRenderSize)
         #expect(mode.renderSize(longEdgeLimit: 1280).height == 720 && mode.viewportTangentScale == 1)
         #expect(ReframedAspect.square.viewportTangentScale == 9.0 / 16)
+        let feed = try #require(ReframedAspect(width: 1080, height: 1350))
+        #expect(feed.width == 4 && feed.height == 5 && feed.rawValue == "4x5" && ReframedAspect(rawValue: "4x5") == feed)
+        #expect(ReframedAspect.portrait9x16.rawValue == "portrait9x16" && ReframedAspect(width: 1, height: 5) == nil)
+        let tall = try #require(ReframedResolution(longEdge: 1350))
+        #expect(tall.longEdge == 1350 && tall.rawValue == "1350" && ReframedResolution(rawValue: "1350") == tall)
+        #expect(ReframedResolution.hd1080.longEdge == 1920 && ReframedResolution.qhd1440.longEdge == 2560)
+        #expect(ReframedResolution(longEdge: 1351) == nil && ReframedAspect.landscape16x9.viewportTangentScale == 1)
+        let offered: [ReframedResolution] = [tall, .uhd2160]
+        #expect(SphericalExportMode.reframed(aspect: feed).resolvingResolution(sphereWidth: 3840, among: offered)
+            == .reframed(aspect: feed, resolution: tall))
         let whole = SphericalExportMode.equirectangular(size: .init(width: 7680))
         #expect(whole.isEquirectangular && whole.fitting(maximumEquirectangularWidth: 4096) == .equirectangular(size: .init(width: 3840)))
         #expect(SphericalExportMode.equirectangularChoices(default: sphere, maximumWidth: 1000) == [.init(width: 1000)])

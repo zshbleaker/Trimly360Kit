@@ -4,80 +4,12 @@
 //
 //  What a spherical file is written as: a flat video reframed through a view (the
 //  default, 16:9), or the whole sphere as a 2:1 equirectangular picture with
-//  projection metadata. The sizes both can have, and which of them suits a
-//  source. `SphericalRenderSpec` is what a render reads.
+//  projection metadata. The sizes both can have. The shape and resolution of a
+//  reframe are in `ReframedFrame.swift`; `SphericalRenderSpec` is what a render
+//  reads.
 //
 
 import Foundation
-
-/// The shape of the frame of a reframed export. The raw values are stable.
-public nonisolated enum ReframedAspect: String, Codable, Hashable, Sendable, CaseIterable {
-    /// 16:9.
-    case landscape16x9
-    /// 9:16.
-    case portrait9x16
-    /// 1:1.
-    case square
-
-    /// Width over height.
-    var ratio: Double {
-        switch self {
-        case .landscape16x9: 16.0 / 9
-        case .portrait9x16: 9.0 / 16
-        case .square: 1
-        }
-    }
-
-    /// The fraction of the width of a 16:9 viewport that is kept when its full
-    /// height is visible: 1 for 16:9, less for the narrower frames.
-    public var viewportTangentScale: Double { ratio / Self.landscape16x9.ratio }
-}
-
-/// The resolution of a reframed export, by the long edge of its frame. The raw
-/// values are stable.
-///
-/// A sphere holds fewer pixels per degree than one may think: ≈ 21 on an 8K one
-/// and ≈ 15 on a GoPro MAX's, while a 4K frame of the default 90° view has ≈ 33.
-/// ``SphericalExportMode/resolvingResolution(sphereWidth:)`` picks the one that
-/// suits a source.
-public nonisolated enum ReframedResolution: String, Codable, Hashable, Sendable, CaseIterable {
-    /// A long edge of 1920 pixels.
-    case hd1080
-    /// A long edge of 2560 pixels.
-    case qhd1440
-    /// A long edge of 3840 pixels.
-    case uhd2160
-
-    /// The long edge a reframe at this resolution composes at.
-    var longEdge: Int {
-        switch self {
-        case .hd1080: 1920
-        case .qhd1440: 2560
-        case .uhd2160: 3840
-        }
-    }
-
-    /// The smallest resolution whose frame of the default view (90°, at the
-    /// centre) holds at least about as many pixels per degree as a sphere
-    /// `sphereWidth` pixels around; the largest when none does, and
-    /// when the sphere is unknown.
-    static func matching(aspect: ReframedAspect, sphereWidth: Int) -> ReframedResolution {
-        guard sphereWidth > 0 else { return .uhd2160 }
-        let source = Double(sphereWidth) / (2 * .pi)
-        let mode = SphericalExportMode.reframed(aspect: aspect)
-        let projection = SphericalOutputProjection.viewport(.front, halfWidthScale: mode.viewportTangentScale)
-        for resolution in allCases {
-            let size = mode.renderSize(longEdgeLimit: resolution.longEdge)
-            let output = SphericalSupersampling.outputPixelsPerRadian(projection, width: size.width)
-            if output >= source * matchingSlack { return resolution }
-        }
-        return .uhd2160
-    }
-
-    /// 10 % short of the source still counts as matching it: 1440p against
-    /// an 8K sphere is 1280 against 1222 px/rad, a 5.7K one 1080p's 960 against 917.
-    private static let matchingSlack = 0.9
-}
 
 /// A 2:1 equirectangular output, even on both sides.
 public nonisolated struct EquirectangularSize: Codable, Hashable, Sendable {
@@ -109,7 +41,7 @@ public nonisolated struct RenderSize: Hashable, Sendable {
 /// What a 360° video is written as. The encoded form is stable.
 public nonisolated enum SphericalExportMode: Codable, Hashable, Sendable {
     /// A flat video through a view. A nil `resolution` leaves it to the source:
-    /// ``resolvingResolution(sphereWidth:)`` fills it in.
+    /// ``resolvingResolution(sphereWidth:among:)`` fills it in.
     case reframed(aspect: ReframedAspect, resolution: ReframedResolution? = nil)
     /// The whole sphere, as a 2:1 equirectangular picture.
     case equirectangular(size: EquirectangularSize)
@@ -168,7 +100,7 @@ public nonisolated enum SphericalExportMode: Codable, Hashable, Sendable {
 
     /// The size an export of this mode renders at. A reframe without a
     /// resolution counts as 4K; resolve it first
-    /// (``resolvingResolution(sphereWidth:)``) if the source is known.
+    /// (``resolvingResolution(sphereWidth:among:)``) if the source is known.
     public var exportRenderSize: RenderSize {
         switch self {
         case let .reframed(_, resolution): renderSize(longEdgeLimit: resolution?.longEdge ?? Self.reframedLongEdge)
@@ -188,21 +120,28 @@ public nonisolated enum SphericalExportMode: Codable, Hashable, Sendable {
     }
 
     /// This mode with the resolution of a reframe filled in from its source: the
-    /// smallest whose frame of a 90° view holds about as many pixels per degree
-    /// as the sphere. A reframe that has a resolution, and the whole sphere, stay
-    /// as they are.
+    /// smallest of `choices` whose frame of a 90° view holds about as many pixels
+    /// per degree as the sphere, and the largest when none does or the sphere is
+    /// unknown. A reframe that has a resolution, and the whole sphere, stay as
+    /// they are.
     ///
-    /// - Parameter sphereWidth: The width of the source's sphere in pixels
-    ///   (``defaultEquirectangularSize(for:videoTrackSize:)``); 0 when unknown.
-    public func resolvingResolution(sphereWidth: Int) -> SphericalExportMode {
+    /// - Parameters:
+    ///   - sphereWidth: The width of the source's sphere in pixels
+    ///     (``defaultEquirectangularSize(for:videoTrackSize:)``); 0 when unknown.
+    ///   - choices: The resolutions to choose among, in any order. Without any,
+    ///     the mode stays as it is.
+    public func resolvingResolution(
+        sphereWidth: Int,
+        among choices: [ReframedResolution] = [.hd1080, .qhd1440, .uhd2160]
+    ) -> SphericalExportMode {
         guard case let .reframed(aspect, nil) = self else { return self }
-        return .reframed(aspect: aspect, resolution: .matching(aspect: aspect, sphereWidth: sphereWidth))
+        return .reframed(aspect: aspect, resolution: .matching(aspect: aspect, sphereWidth: sphereWidth, among: choices))
     }
 
     /// How the half width of a reframe's image plane relates to the view's. A
     /// frame keeps the vertical extent of the view in 16:9, so a 16:9 export is
-    /// what was framed and a 9:16 or 1:1 one its centre at the same zoom. 1 for
-    /// the whole sphere, which has no viewport.
+    /// what was framed, a narrower one its centre at the same zoom and a wider
+    /// one more to both sides. 1 for the whole sphere, which has no viewport.
     public var viewportTangentScale: Double {
         reframedAspect?.viewportTangentScale ?? 1
     }

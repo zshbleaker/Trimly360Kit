@@ -19,7 +19,6 @@ struct SphericalExportModeTests {
         #expect(ReframedAspect.landscape16x9.ratio == 16.0 / 9)
         #expect(ReframedAspect.portrait9x16.ratio == 9.0 / 16)
         #expect(ReframedAspect.square.ratio == 1)
-        #expect(ReframedAspect.allCases.count == 3)
     }
 
     @Test("a reframe puts the caller's limit on the long edge and keeps the size even")
@@ -119,6 +118,69 @@ struct SphericalExportModeTests {
         }
     }
 
+    // MARK: - The known frames, in numbers
+
+    /// One of the named shapes, with everything it gives in literal numbers:
+    /// files store their names, so none of this may move.
+    struct Known: Sendable, CustomTestStringConvertible {
+        let aspect: ReframedAspect
+        let tangentScale: Double
+        /// Width and height at hd1080, qhd1440 and uhd2160.
+        let resolutions: [[Int]]
+        /// Width and height for a long edge of 0, 3, 1081, 1280 and 7680.
+        let limits: [[Int]]
+        /// The narrowest sphere that asks for qhd1440, and for uhd2160.
+        let qhd: Int
+        let uhd: Int
+        var testDescription: String { "\(aspect)" }
+    }
+
+    static let known: [Known] = [
+        Known(
+            aspect: .landscape16x9, tangentScale: 1,
+            resolutions: [[1920, 1080], [2560, 1440], [3840, 2160]],
+            limits: [[2, 2], [2, 2], [1080, 608], [1280, 720], [7680, 4320]],
+            qhd: 6703, uhd: 8937
+        ),
+        Known(
+            aspect: .portrait9x16, tangentScale: 0.31640625,
+            resolutions: [[1080, 1920], [1440, 2560], [2160, 3840]],
+            limits: [[2, 2], [2, 2], [608, 1080], [720, 1280], [4320, 7680]],
+            qhd: 11915, uhd: 15887
+        ),
+        Known(
+            aspect: .square, tangentScale: 0.5625,
+            resolutions: [[1920, 1920], [2560, 2560], [3840, 3840]],
+            limits: [[2, 2], [2, 2], [1080, 1080], [1280, 1280], [7680, 7680]],
+            qhd: 11915, uhd: 15887
+        ),
+    ]
+
+    @Test("the named frames have these sizes", arguments: known)
+    func sizesOfTheKnownFrames(_ known: Known) {
+        #expect(SphericalExportMode.reframed(aspect: known.aspect).viewportTangentScale == known.tangentScale)
+        for (resolution, size) in zip([ReframedResolution.hd1080, .qhd1440, .uhd2160], known.resolutions) {
+            #expect(SphericalExportMode.reframed(aspect: known.aspect, resolution: resolution).exportRenderSize
+                == RenderSize(width: size[0], height: size[1]))
+        }
+        for (limit, size) in zip([0, 3, 1081, 1280, 7680], known.limits) {
+            #expect(SphericalExportMode.reframed(aspect: known.aspect).renderSize(longEdgeLimit: limit)
+                == RenderSize(width: size[0], height: size[1]), "long edge \(limit)")
+        }
+    }
+
+    @Test("the named frames take their resolutions from these widths of a sphere", arguments: known)
+    func matchingOfTheKnownFrames(_ known: Known) {
+        let expected: [(Int, ReframedResolution)] = [
+            (-1, .uhd2160), (0, .uhd2160), (1, .hd1080), (known.qhd - 1, .hd1080), (known.qhd, .qhd1440),
+            (known.uhd - 1, .qhd1440), (known.uhd, .uhd2160), (100_000, .uhd2160),
+        ]
+        for (width, resolution) in expected {
+            #expect(SphericalExportMode.reframed(aspect: known.aspect).resolvingResolution(sphereWidth: width)
+                == .reframed(aspect: known.aspect, resolution: resolution), "sphere \(width)")
+        }
+    }
+
     // MARK: - Reframe resolution
 
     @Test("a reframe's resolution sets its long edge; without one it is 4K")
@@ -132,18 +194,22 @@ struct SphericalExportModeTests {
             == SphericalExportMode.reframed(aspect: .portrait9x16).viewportTangentScale)
     }
 
+    private func matching(aspect: ReframedAspect, sphereWidth: Int) -> ReframedResolution? {
+        .matching(aspect: aspect, sphereWidth: sphereWidth, among: [.hd1080, .qhd1440, .uhd2160])
+    }
+
     @Test("the matching resolution is the smallest that holds the sphere's pixels per degree at the default view")
     func matchingResolution() {
         // 8K sphere ≈ 1222 px/rad: 1080p's 960 is short, 1440p's 1280 holds it.
-        #expect(ReframedResolution.matching(aspect: .landscape16x9, sphereWidth: 7680) == .qhd1440)
+        #expect(matching(aspect: .landscape16x9, sphereWidth: 7680) == .qhd1440)
         // GoPro MAX 5376 (856) and a 5.7K sphere (917) fit 1080p (960).
-        #expect(ReframedResolution.matching(aspect: .landscape16x9, sphereWidth: 5376) == .hd1080)
-        #expect(ReframedResolution.matching(aspect: .landscape16x9, sphereWidth: 5760) == .hd1080)
+        #expect(matching(aspect: .landscape16x9, sphereWidth: 5376) == .hd1080)
+        #expect(matching(aspect: .landscape16x9, sphereWidth: 5760) == .hd1080)
         // A 9:16 frame keeps the preview's vertical extent over its long edge:
         // 1080 × 1920 already holds an 8K sphere's detail.
-        #expect(ReframedResolution.matching(aspect: .portrait9x16, sphereWidth: 7680) == .hd1080)
-        #expect(ReframedResolution.matching(aspect: .landscape16x9, sphereWidth: 16_000) == .uhd2160, "none holds it: the largest")
-        #expect(ReframedResolution.matching(aspect: .landscape16x9, sphereWidth: 0) == .uhd2160, "unknown: 4K")
+        #expect(matching(aspect: .portrait9x16, sphereWidth: 7680) == .hd1080)
+        #expect(matching(aspect: .landscape16x9, sphereWidth: 16_000) == .uhd2160, "none holds it: the largest")
+        #expect(matching(aspect: .landscape16x9, sphereWidth: 0) == .uhd2160, "unknown: 4K")
     }
 
     @Test("resolving fills only a reframe the user left to the source")

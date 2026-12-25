@@ -13,6 +13,8 @@ What the same file gives now:
 
 ### Breaking changes
 
+The next release is a minor version, and it breaks the API all the same.
+
 - `SphericalProbe.VideoTrack` is now `SphericalVideoTrack`, with the same members
   and the same encoded form: rename it where you write it.
 - `SphericalProbe` is no longer public. The track type was all a caller could use of it.
@@ -41,6 +43,31 @@ What the same file gives now:
     clips. Views that differ only in ids are equal now.
 - `SphericalPreviewSource.liveView` is `any SphericalViewSource`. Keep the
   `LiveSphericalView` you made if you change it.
+- `ReframedAspect` is a `struct` of a `width` and a `height`, no longer an `enum`.
+  `landscape16x9`, `portrait9x16`, `square`, `rawValue`, `init?(rawValue:)` and the
+  encoded text stay. A `switch` over it needs a `default` case. It has no
+  `allCases`: write the list you offer, such as
+  `[ReframedAspect.landscape16x9, .portrait9x16, .square]`.
+- `ReframedResolution` is a `struct` of a long edge in the same way, with `hd1080`,
+  `qhd1440` and `uhd2160`. A `switch` over it needs a `default` case, and in place
+  of `allCases` write `[ReframedResolution.hd1080, .qhd1440, .uhd2160]`.
+- `SphericalExportMode.resolvingResolution(sphereWidth:)` is
+  `resolvingResolution(sphereWidth:among:)`. Calls stay as they are; a reference to
+  the method by its name has to say `among:`.
+- `SphericalClipViewKind` is removed: what a list of clips marks is the app's to
+  say. A clip has a view of its own when its path, sliced to its range, differs from
+  the file's (`SphericalViewPath.slice(_:)`), and a motion when that slice is not
+  constant (`isConstant`).
+- `SphericalLocalLook` and `SphericalViewTimeline.overlaid(by:)` are removed. Keep
+  the looks of a viewer in a type of your own, and build the timeline to show from
+  `entries`, `defaultPath`, `selectedID` and `endHoldTolerance`, or change a copy
+  with `setPath(_:for:)`.
+- `SphericalImmersiveControlsPlacement` is removed: where a panel stands is the
+  app's design. It needs nothing of the library but `Vec3`; keep a copy of the type
+  of 2.0.1 if you used it.
+- `SphericalView.analysisDirections` is removed. It was four views at yaw 0, 90,
+  180 and −90, pitch 0 and a field of view of 100°: make them with
+  `SphericalView(yawDegrees:pitchDegrees:fovDegrees:)`.
 
 ### Added
 
@@ -50,6 +77,17 @@ What the same file gives now:
 - `SphericalViewSource`: a view and what steadies it, for each time. It is all that a
   composition and a preview ask of a view, so a type of your own can say where the
   picture looks. `LiveSphericalView` conforms, and is still the one that records a drag.
+- Reframes of any shape from 1:4 to 4:1 (`ReframedAspect(width:height:)`, such as
+  4:5 or 32:9) and any even long edge from 64 to 8192
+  (`ReframedResolution(longEdge:)`). A frame wider than 16:9 shows more to both
+  sides at the same height. Stored as `4x5` and `1350`; the shapes and resolutions
+  that have names are stored as before. An older version of the library refuses to
+  decode the others.
+- `SphericalViewPath.KeyBudget`, and a `budget` argument of
+  `SphericalViewPath.fitting(_:otherKeys:budget:)`. Its default is what `fitting`
+  did before.
+- `SphericalViewTimeline.defaultPath` and the `id`, `start`, `end` and `path` of
+  its entries can be read.
 
 ## [2.0.1] - 2026-12-25
 

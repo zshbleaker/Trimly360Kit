@@ -393,9 +393,9 @@ public nonisolated final class SphericalPreviewFrames: SphericalLensFrameReceive
     /// more from halves of them, while it draws the preview itself.
     ///
     /// For a device that cannot stitch such frames in time: halves take a quarter of the
-    /// memory and of the reading, and the picture is softer. True on tvOS, where the composition always draws, and false
-    /// elsewhere. It is read for every frame. What a ``SphericalPreviewPresenter`` draws
-    /// is not changed, nor is anything that is exported.
+    /// memory and of the reading, and the picture is softer. True on tvOS, where the
+    /// composition always draws, and false elsewhere. It is read for every frame. What a
+    /// ``SphericalPreviewPresenter`` draws is not changed, nor is anything that is exported.
     public var halvesLargeFisheyes: Bool {
         get { locked { halves } }
         set { locked { halves = newValue } }

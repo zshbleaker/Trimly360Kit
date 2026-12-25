@@ -127,6 +127,39 @@ struct RenderingAPITests {
         }
     }
 
+    /// A shape and a long edge that are none of the named ones, through a render spec.
+    @Test(arguments: [(4, 5, 1350, 1080, 1350), (32, 9, 1280, 1280, 360)])
+    func aFrameOfTheCallersOwn(width: Int, height: Int, longEdge: Int, pixelsWide: Int, pixelsHigh: Int) async throws {
+        let video = PaintedVideo.sphere
+        let layout = try video.layout()
+        let aspect = try #require(ReframedAspect(width: width, height: height))
+        let resolution = try #require(ReframedResolution(longEdge: longEdge))
+        let spec = SphericalRenderSpec(
+            layout: layout, defaultPath: SphericalViewPath(.front), exportMode: .reframed(aspect: aspect, resolution: resolution)
+        )
+        #expect(spec.renderSize == RenderSize(width: pixelsWide, height: pixelsHigh))
+        let whole = CMTimeRange(start: .zero, duration: CMTime(value: 3, timescale: 30))
+        let picture = try await video.withAsset { asset in
+            let made = try await exportComposition(of: asset, as: spec, clip: nil, range: whole)
+            #expect(made.composition.renderSize == CGSize(width: pixelsWide, height: pixelsHigh))
+            let generator = AVAssetImageGenerator(asset: made.asset)
+            generator.videoComposition = made.composition
+            return try await generator.image(at: .zero).image
+        }
+        #expect(picture.width == pixelsWide && picture.height == pixelsHigh)
+        // The default view is 90° across a 16:9 frame: half a width of 1 on the
+        // image plane, at unit distance. A frame of another shape has the same
+        // height there, so most of the way to its right edge looks this far right.
+        let toTheSide = 0.9
+        let yaw = atan(toTheSide * aspect.viewportTangentScale) * 180 / .pi
+        for (share, view) in [(0.0, SphericalView.front), (toTheSide, SphericalView(yawDegrees: yaw))] {
+            let spot = CGRect(x: Int((1 + share) / 2 * Double(pixelsWide)) - 1, y: pixelsHigh / 2 - 1, width: 2, height: 2)
+            let shown = try middle(of: try #require(picture.cropping(to: spot)))
+            let expected = try video.colour(at: view, layout: layout)
+            #expect(isClose(shown, expected), "\(share) of the way: \(shown), painted \(expected)")
+        }
+    }
+
     /// A caller's colour: asked once, told what it is for, and run on every frame.
     @Test func aCallersOwnStep() async throws {
         let video = PaintedVideo.sphere
