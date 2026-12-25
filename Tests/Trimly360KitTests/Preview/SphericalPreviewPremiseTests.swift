@@ -27,7 +27,6 @@ struct SphericalPreviewPremiseTests {
     private func recipe() -> SphericalFrameRecipe {
         SphericalFrameRecipe(
             parameters: SphericalKernelParameters(layout: .equirectangular(.full)),
-            viewportTangentScale: 1,
             configuration: .sdr(context: CIContext())
         )
     }
@@ -39,8 +38,8 @@ struct SphericalPreviewPremiseTests {
         return try #require(made)
     }
 
-    private func frame(_ seconds: Double, _ lens: CVPixelBuffer) -> SphericalPreviewFrames.Frame {
-        SphericalPreviewFrames.Frame(seconds: seconds, lenses: [lens], recipe: recipe(), frameInterval: 1.0 / 30)
+    private func frame(_ seconds: Double, _ lens: CVPixelBuffer) -> SphericalLensFrames {
+        SphericalLensFrames(seconds: seconds, lenses: [lens], recipe: recipe(), frameInterval: 1.0 / 30)
     }
 
     // MARK: - The placeholder comes back recognizably

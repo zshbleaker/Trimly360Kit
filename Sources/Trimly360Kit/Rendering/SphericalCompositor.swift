@@ -6,10 +6,11 @@
 //  `AVVideoComposition(applyingFiltersTo:)` hands its handler one source
 //  image, and a raw 360° recording needs two lens tracks at once, so these
 //  files get their own compositor: it takes the frames of the instruction's
-//  tracks, stitches them with `SphericalKernel` through the view the
-//  instruction's `SphericalViewSource` has at that time, runs the caller's
-//  own step on the picture if there is one (`SphericalRenderConfiguration`),
-//  and renders into the output buffer tagged as the composition declares.
+//  tracks and has the instruction's `SphericalFrameTarget` draw them, through
+//  the view its `SphericalViewSource` has at that time, into the output buffer:
+//  stitched with `SphericalKernel`, changed by the caller's own step if there
+//  is one (`SphericalRenderConfiguration`), and tagged as the composition
+//  declares.
 //
 //  Three classes, because AVFoundation instantiates the compositor itself and
 //  asks it — before any instruction — what it accepts and renders into:
@@ -17,13 +18,13 @@
 //  source frames only when the output is HDR (an SDR output lets AVFoundation
 //  tone-map the sources first, as its own Core Image compositor does).
 //
-//  The player's composition can also carry a `SphericalPreviewFrames` box.
-//  While a surface draws from it, a request is not stitched here at all: its
-//  lens frames go into the box and the request is answered with a placeholder
-//  — the surface stitches them when that time is shown, through the view of
-//  that moment, which is what lets a drag follow the finger. Decided per
-//  request; without a surface (and for every export and still) the stitch
-//  happens here, through the view read at the request.
+//  The player's composition can also carry a `SphericalLensFrameReceiver`, a
+//  preview that draws the frames itself. A request whose lens frames it takes
+//  is not stitched here at all, but answered with a placeholder — the preview
+//  stitches them when that time is shown, through the view of that moment,
+//  which is what lets a drag follow the finger. Decided per request; what it
+//  does not take, and every export and still, is stitched here, through the
+//  view read at the request.
 //
 //  A lens frame missing at a composition time takes that track's last frame
 //  for a moment (`SourceFrameFallback`). Preview can draw a missing lens
@@ -62,7 +63,7 @@ public nonisolated enum SphericalCompositorError: Error, CustomStringConvertible
 }
 
 /// One instruction over the whole timeline (the time → view rule lives
-/// in the view box, not in a chain of instruction ranges).
+/// in the view's source, not in a chain of instruction ranges).
 ///
 /// Safety: an `NSObject` subclass cannot be checked. Every stored property is an
 /// immutable `let` of a Sendable value, set in `init` before the instruction is
@@ -78,46 +79,31 @@ nonisolated final class SphericalInstruction: NSObject, AVVideoCompositionInstru
     /// track twice).
     let textureTrackIDs: [CMPersistentTrackID]
     let view: any SphericalViewSource
-    /// Whole sphere, or the viewport of the view at each time.
-    let outputsEquirectangular: Bool
-    /// Several fixed views, each in its own tile of the output, from one
-    /// decode of the lens frames; nil renders
-    /// the one view of `view`.
-    let atlas: SphericalViewAtlas?
+    /// Where the frames are drawn.
+    let target: any SphericalFrameTarget
     /// The stitch, the caller's step and the output's colour tags.
     let recipe: SphericalFrameRecipe
-    /// The player's box for lens frames a surface draws itself; nil for an
-    /// export or a still, which are always stitched here.
-    let previewFrames: SphericalPreviewFrames?
+    /// Who may draw the frames in the compositor's place; nil for an export or
+    /// a still, which are always stitched here.
+    let receiver: (any SphericalLensFrameReceiver)?
     let exportTimeRange: CMTimeRange?
 
     init(
         timeRange: CMTimeRange,
         textureTrackIDs: [CMPersistentTrackID],
-        parameters: SphericalKernelParameters,
         view: any SphericalViewSource,
-        outputsEquirectangular: Bool,
-        viewportTangentScale: Double = 1,
-        atlas: SphericalViewAtlas? = nil,
-        configuration: SphericalRenderConfiguration,
-        previewFrames: SphericalPreviewFrames? = nil,
-        supersamples: Bool = false,
+        target: any SphericalFrameTarget,
+        recipe: SphericalFrameRecipe,
+        receiver: (any SphericalLensFrameReceiver)? = nil,
         exportTimeRange: CMTimeRange? = nil
     ) {
         self.timeRange = timeRange
         self.textureTrackIDs = textureTrackIDs
         self.view = view
-        self.outputsEquirectangular = outputsEquirectangular
-        self.atlas = atlas
+        self.target = target
+        self.recipe = recipe
+        self.receiver = receiver
         self.exportTimeRange = exportTimeRange
-        self.recipe = SphericalFrameRecipe(
-            parameters: parameters,
-            viewportTangentScale: viewportTangentScale,
-            configuration: configuration,
-            supersamples: supersamples
-        )
-        // A whole-sphere output has no view to defer.
-        self.previewFrames = outputsEquirectangular ? nil : previewFrames
         var unique: [CMPersistentTrackID] = []
         for id in textureTrackIDs where !unique.contains(id) { unique.append(id) }
         requiredSourceTrackIDs = unique.map { NSNumber(value: $0) }
@@ -135,7 +121,7 @@ nonisolated final class SphericalInstruction: NSObject, AVVideoCompositionInstru
 /// SDR output, 8-bit BGRA.
 ///
 /// Safety: an `NSObject` subclass cannot be checked. `generation` is guarded by
-/// `lock`; `fallback`, `missingFrames`, `placeholder` and `sphere` are touched
+/// `lock`; `fallback`, `missingFrames`, `placeholder` and `sized` are touched
 /// only on the private serial `queue` (the compositor's own render queue); the
 /// rest are immutable.
 nonisolated class SphericalCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
@@ -162,12 +148,12 @@ nonisolated class SphericalCompositor: NSObject, AVVideoCompositing, @unchecked 
     /// Touched on `queue` only.
     private var fallback = SourceFrameFallback<CVPixelBuffer>(maximumAge: SphericalComposition.maximumSourceFrameGap.seconds)
     private var missingFrames = 0
-    /// The one frame every request a player surface draws itself is answered
+    /// The one frame every request whose lens frames were taken is answered
     /// with, made on first use for the render context. Touched on `queue` only.
     private var placeholder: CVPixelBuffer?
-    /// The immersed viewer's spheres, while this stitches them. Touched on
-    /// `queue` only.
-    private var sphere: (pool: CVPixelBufferPool, size: SphericalImmersiveCanvas.Size)?
+    /// Buffers of another size than the render context's, while the receiver asks
+    /// for them. Touched on `queue` only.
+    private var sized: (size: RenderSize, pool: CVPixelBufferPool?)?
 
     var sourcePixelBufferAttributes: [String: any Sendable]? {
         [
@@ -198,7 +184,7 @@ nonisolated class SphericalCompositor: NSObject, AVVideoCompositing, @unchecked 
         queue.async { [self] in
             fallback.reset()
             placeholder = nil
-            sphere = nil
+            sized = nil
         }
     }
 
@@ -257,63 +243,38 @@ nonisolated class SphericalCompositor: NSObject, AVVideoCompositing, @unchecked 
         let lenses = instruction.textureTrackIDs.map { buffers[$0] }
         if lenses.contains(where: { $0 == nil }) { noteMissing(at: seconds) }
 
-        // A player surface draws this time itself, when it is shown and
-        // through the view of that moment (`SphericalPreviewFrames`): it gets
-        // the lens frames, the player a placeholder — no stitch here.
-        // The composition's frame duration counts the look-ahead the frame
-        // queue must hold (`SphericalPreviewBudget`).
-        if let frames = instruction.previewFrames,
-           frames.put(SphericalPreviewFrames.Frame(
-               seconds: seconds, lenses: lenses, recipe: instruction.recipe,
-               frameInterval: request.renderContext.videoComposition.frameDuration.seconds
-           )) {
-            if let placeholder = placeholderFrame(for: request, recipe: instruction.recipe) {
-                // Known by identity too, should the output drop its mark.
-                frames.registerPlaceholder(placeholder)
-                request.finish(withComposedVideoFrame: placeholder)
-            } else {
-                fail(request, SphericalCompositorError.noOutputBuffer, at: seconds)
+        // A preview may draw this time itself, when it is shown and through
+        // the view of that moment: it gets the lens frames, the player a
+        // placeholder — no stitch here. The composition's frame duration
+        // counts the look-ahead it must hold.
+        var picture = SphericalComposedPicture()
+        if let receiver = instruction.receiver {
+            let frame = SphericalLensFrames(
+                seconds: seconds, lenses: lenses, recipe: instruction.recipe,
+                frameInterval: request.renderContext.videoComposition.frameDuration.seconds
+            )
+            if receiver.put(frame) {
+                if let placeholder = placeholderFrame(for: request, instruction: instruction, receiver: receiver) {
+                    receiver.registerPlaceholder(placeholder)
+                    request.finish(withComposedVideoFrame: placeholder)
+                } else {
+                    fail(request, SphericalCompositorError.noOutputBuffer, at: seconds)
+                }
+                return
             }
-            return
+            picture = receiver.composedPicture(of: frame, after: sized?.size)
         }
 
-        // An immersed viewer's surface that gets no lens frames still needs
-        // the whole sphere, and larger than this item's window picture.
-        let surroundsViewer = instruction.previewFrames?.showsWholeSphere == true
-        if !surroundsViewer { sphere = nil }
-        guard let output = (surroundsViewer ? sphereBuffer(for: request, instruction: instruction, lenses: lenses) : nil)
-            ?? request.renderContext.newPixelBuffer() else {
+        guard let output = sizedBuffer(picture.size) ?? request.renderContext.newPixelBuffer() else {
             fail(request, SphericalCompositorError.noOutputBuffer, at: seconds)
             return
         }
-        if let atlas = instruction.atlas {
-            do {
-                try instruction.recipe.render(lenses, atlas: atlas, at: seconds, motion: instruction.view.motion, into: output)
-                request.finish(withComposedVideoFrame: output)
-            } catch {
-                fail(request, error, at: seconds)
-            }
-            return
-        }
-        let wholeSphere = instruction.outputsEquirectangular || surroundsViewer
-        if instruction.previewFrames != nil { SphericalPreviewFrames.markWholeSphere(surroundsViewer, output) }
-        let viewportView = wholeSphere ? SphericalView() : instruction.view.view(at: seconds).normalized
-        let projection: SphericalOutputProjection = wholeSphere
-            ? .equirectangular
-            : instruction.recipe.viewport(viewportView)
-        #if os(tvOS)
-        let tvPreview = instruction.previewFrames != nil && !wholeSphere && instruction.exportTimeRange == nil
-        #else
-        let tvPreview = false
-        #endif
         do {
             try instruction.recipe.render(
-                lenses, through: projection, at: seconds, motion: instruction.view.motion,
-                tvPreview: tvPreview, into: output
+                lenses, on: picture.target ?? instruction.target, through: instruction.view, at: seconds,
+                halvingLargeFisheyes: picture.halvesLargeFisheyes, into: output
             )
-            #if os(tvOS)
-            if tvPreview { instruction.previewFrames?.noteStitch(at: seconds) }
-            #endif
+            instruction.receiver?.noteComposed(output, as: picture, at: seconds)
             request.finish(withComposedVideoFrame: output)
         } catch {
             fail(request, error, at: seconds)
@@ -327,48 +288,39 @@ nonisolated class SphericalCompositor: NSObject, AVVideoCompositing, @unchecked 
         request.finish(with: error)
     }
 
-    /// A buffer for the sphere round an immersed viewer, its size decided once
-    /// per render context. Not the render context's: that is the size of the
-    /// window's view, and round a whole sphere it leaves 5 pixels a degree.
-    /// The player hands a composed frame to its video output as
-    /// it is, whatever its size (`SphericalImmersivePictureTests`), and the
-    /// player's own layer is not on screen meanwhile. Nil without a lens frame
-    /// to size it by.
-    private func sphereBuffer(
-        for request: AVAsynchronousVideoCompositionRequest, instruction: SphericalInstruction, lenses: [CVPixelBuffer?]
-    ) -> CVPixelBuffer? {
-        if sphere == nil {
-            guard let frames = instruction.previewFrames, let lens = lenses.lazy.compactMap({ $0 }).first else { return nil }
-            let size = SphericalImmersiveCanvas.composed(
-                sourcePixelsPerRadian: instruction.recipe.parameters
-                    .sourcePixelsPerRadian(textureWidth: Double(CVPixelBufferGetWidth(lens))),
-                bytesPerPixel: Self.rendersDeep ? 8 : 4,
-                frameInterval: request.renderContext.videoComposition.frameDuration.seconds,
-                memoryCeiling: frames.memoryCeiling
-            )
-            let attributes = SphericalPreviewRenderer.bufferAttributes(width: size.width, height: size.height, deep: Self.rendersDeep)
+    /// A buffer of `size`, which the render context's need not have: the player
+    /// hands a composed frame to its video output as it is, whatever its size
+    /// (`SphericalImmersivePictureTests`). Nil without a size, or when none can
+    /// be had.
+    private func sizedBuffer(_ size: RenderSize?) -> CVPixelBuffer? {
+        guard let size else {
+            sized = nil
+            return nil
+        }
+        if sized?.size != size {
+            let attributes = SphericalFrameRecipe.bufferAttributes(width: size.width, height: size.height, deep: Self.rendersDeep)
             var pool: CVPixelBufferPool?
             CVPixelBufferPoolCreate(nil, nil, attributes as CFDictionary, &pool)
-            guard let pool else { return nil }
-            sphere = (pool, size)
-            SphericalLog.write(.info, category: .media, "compositor.sphere \(size.width)×\(size.height)")
+            sized = (size, pool)
         }
-        guard let sphere else { return nil }
+        guard let pool = sized?.pool else { return nil }
         var buffer: CVPixelBuffer?
-        CVPixelBufferPoolCreatePixelBuffer(nil, sphere.pool, &buffer)
+        CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer)
         return buffer
     }
 
-    /// The black, marked frame a deferred request is answered with. One buffer
-    /// for all of them: measured (`SphericalDeferredPreviewTests`), the player
-    /// and its video output take the same buffer for frame after frame, and
-    /// hand it back with its mark.
-    private func placeholderFrame(for request: AVAsynchronousVideoCompositionRequest, recipe: SphericalFrameRecipe) -> CVPixelBuffer? {
+    /// The black, marked frame a request is answered with whose lens frames
+    /// were taken. One buffer for all of them: measured
+    /// (`SphericalDeferredPreviewTests`), the player and its video output take
+    /// the same buffer for frame after frame, and hand it back with its mark.
+    private func placeholderFrame(
+        for request: AVAsynchronousVideoCompositionRequest, instruction: SphericalInstruction,
+        receiver: any SphericalLensFrameReceiver
+    ) -> CVPixelBuffer? {
         if let placeholder { return placeholder }
         guard let buffer = request.renderContext.newPixelBuffer() else { return nil }
-        // No lens frames is a black frame, tagged as the composition declares.
-        try? recipe.render([], through: .equirectangular, at: 0, into: buffer)
-        SphericalPreviewFrames.markPlaceholder(buffer)
+        instruction.recipe.renderBlack(into: buffer)
+        type(of: receiver).markPlaceholder(buffer)
         placeholder = buffer
         return buffer
     }

@@ -26,24 +26,6 @@ import CoreImage
 import CoreVideo
 import Foundation
 
-/// The images a recipe stitches one frame from: the lens frames as the
-/// decoder delivered them, or the copy `SphericalFrameRecipe.prepare` made
-/// of them in the working space.
-///
-/// Safety: `CVPixelBuffer` is not Sendable, but the value is immutable and the
-/// renderer only reads it on its one drawing queue.
-nonisolated struct SphericalLensTextures: @unchecked Sendable {
-    /// One per kernel texture, in the kernel's order.
-    let textures: [CIImage]
-    /// The first lens the decoder delivered: the colour an output without tags
-    /// of its own takes.
-    let delivered: CVPixelBuffer
-    /// The space the decoder delivered the lens frames in, which the caller's step is told.
-    let sourceSpace: CGColorSpace?
-    /// The delivered lens frame's width, which supersampling measures against.
-    let sourceWidth: CGFloat
-}
-
 /// When the renderer draws a frame straight from its lens frames, converts
 /// them, or stitches from the copy it converted. Pure: the renderer owns the
 /// copy and asks this what to do with each draw.

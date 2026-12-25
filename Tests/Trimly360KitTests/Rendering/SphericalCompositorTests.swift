@@ -68,7 +68,8 @@ struct SphericalCompositorTests {
         let playable = try await SphericalComposition.playableAsset(from: asset, layout: layout)
         for view in [SphericalView(), SphericalView(yawDegrees: 150, pitchDegrees: -20, fovDegrees: 75)] {
             let composition = try await SphericalComposition.videoComposition(
-                for: playable, layout: layout, liveView: LiveSphericalView(view), renderSize: Self.renderSize
+                for: playable, layout: layout, liveView: LiveSphericalView(view), renderSize: Self.renderSize,
+                configuration: SphericalRenderConfiguration.sourceColor
             )
             #expect(composition.customVideoCompositorClass == SphericalCompositor.self)
             #expect(composition.renderSize == Self.renderSize)
@@ -103,7 +104,8 @@ struct SphericalCompositorTests {
             defaultPath: .init(fileDefault)
         )
         let composition = try await SphericalComposition.videoComposition(
-            for: playable, layout: layout, liveView: box, renderSize: Self.renderSize
+            for: playable, layout: layout, liveView: box, renderSize: Self.renderSize,
+            configuration: SphericalRenderConfiguration.sourceColor
         )
         let frames = try await SphericalPatternMovie.readFrames(playable, composition: composition)
         try #require(frames.count == 3)
@@ -136,7 +138,8 @@ struct SphericalCompositorTests {
         let playable = try await SphericalComposition.playableAsset(from: asset, layout: layout)
         let view = SphericalView(yawDegrees: 30, pitchDegrees: 20)
         let composition = try await SphericalComposition.videoComposition(
-            for: playable, layout: layout, liveView: LiveSphericalView(view, motion: motion), renderSize: Self.renderSize
+            for: playable, layout: layout, liveView: LiveSphericalView(view, motion: motion), renderSize: Self.renderSize,
+            configuration: SphericalRenderConfiguration.sourceColor
         )
         let frames = try await SphericalPatternMovie.readFrames(playable, composition: composition)
         try #require(frames.count == 3)
@@ -170,7 +173,8 @@ struct SphericalCompositorTests {
         // The ids the layout was probed with are the ids the composition reads
         #expect(try await playable.loadTracks(withMediaType: .video).map(\.trackID) == layout.lensTrackIDs)
         let composition = try await SphericalComposition.videoComposition(
-            for: playable, layout: layout, liveView: LiveSphericalView(), renderSize: Self.renderSize
+            for: playable, layout: layout, liveView: LiveSphericalView(), renderSize: Self.renderSize,
+            configuration: SphericalRenderConfiguration.sourceColor
         )
         let first = try #require(try await SphericalPatternMovie.readFrames(playable, composition: composition).first)
         #expect(meanDifference(first, reference(textures, calibration, view: SphericalView())) < 4)
@@ -193,7 +197,8 @@ struct SphericalCompositorTests {
         lens1.removeTimeRange(CMTimeRange(start: CMTime(value: 3, timescale: 30), end: CMTime(value: 4, timescale: 30)))
         #expect(lens1.timeRange.end == CMTime(value: 3, timescale: 30))
         let composition = try await SphericalComposition.videoComposition(
-            for: playable, layout: layout, liveView: LiveSphericalView(), renderSize: Self.renderSize
+            for: playable, layout: layout, liveView: LiveSphericalView(), renderSize: Self.renderSize,
+            configuration: SphericalRenderConfiguration.sourceColor
         )
         let frames = try await SphericalPatternMovie.readFrames(playable, composition: composition)
         #expect(frames.count == 4)
@@ -211,7 +216,8 @@ struct SphericalCompositorTests {
         let playable = try await SphericalComposition.playableAsset(from: asset, layout: layout)
         let view = SphericalView(yawDegrees: -60, pitchDegrees: 10, fovDegrees: 90)
         let composition = try await SphericalComposition.videoComposition(
-            for: playable, layout: layout, liveView: LiveSphericalView(view), renderSize: Self.renderSize
+            for: playable, layout: layout, liveView: LiveSphericalView(view), renderSize: Self.renderSize,
+            configuration: SphericalRenderConfiguration.sourceColor
         )
         let first = try #require(try await SphericalPatternMovie.readFrames(playable, composition: composition).first)
         let expected = ReferenceStitcher.stitch([texture], layout: layout, width: 192, height: 108, directions: .viewport(view))
@@ -228,8 +234,9 @@ struct SphericalCompositorTests {
         let playable = try await SphericalComposition.playableAsset(from: asset, layout: layout)
         let asked = Mutex<[(track: CMPersistentTrackID, budget: SphericalRenderBudget)]>([])
         let processed = Mutex<[CGRect]>([])
-        let composition = try await SphericalComposition.videoComposition(
-            for: playable, layout: layout, liveView: LiveSphericalView(), supersamples: true, renderSize: Self.renderSize
+        let composition = try await SphericalComposition.compose(
+            playable, layout: layout, view: LiveSphericalView(), target: SphericalViewportTarget(),
+            supersamples: true, renderSize: Self.renderSize
         ) { track, budget in
             asked.withLock { $0.append((track.trackID, budget)) }
             let context = SphericalContexts.context(output: CGColorSpace.sRGB, memoryTarget: budget.memoryTargetMegabytes)

@@ -3,7 +3,7 @@
 //  Trimly360Kit
 //
 //  Draws a 360° frame for the screen: the lens frames the compositor kept
-//  (`SphericalPreviewFrames.Frame`), stitched through a view by the frame's
+//  (`SphericalLensFrames`), stitched through a view by the frame's
 //  own recipe into a buffer the display layer takes. Off the main thread, one
 //  frame at a time — the surface (`SphericalPreviewPresenter`) decides what to
 //  draw and when, this only draws it.
@@ -26,7 +26,7 @@ nonisolated struct SphericalPreviewPicture: @unchecked Sendable {
 @MainActor
 protocol SphericalPreviewRendering {
     func present(
-        _ frame: SphericalPreviewFrames.Frame,
+        _ frame: SphericalLensFrames,
         view: SphericalView,
         motion: SphericalMotionCorrection?,
         width: Int,
@@ -62,24 +62,12 @@ nonisolated final class SphericalPreviewRenderer: SphericalPreviewRendering, @un
 
     /// `frame` through `view`, stabilized or levelled by `motion`, drawn into `buffer`.
     static func draw(
-        _ frame: SphericalPreviewFrames.Frame, view: SphericalView, motion: SphericalMotionCorrection? = nil,
+        _ frame: SphericalLensFrames, view: SphericalView, motion: SphericalMotionCorrection? = nil,
         into buffer: CVPixelBuffer
     ) throws {
         try frame.recipe.render(
-            frame.lenses, through: frame.recipe.viewport(view), at: frame.seconds, motion: motion, into: buffer
+            frame.lenses, through: .viewport(view), at: frame.seconds, motion: motion, into: buffer
         )
-    }
-
-    /// What a buffer this renderer draws into is: 8-bit BGRA, or half-float
-    /// for a deep or HDR output — the formats the compositor renders into.
-    static func bufferAttributes(width: Int, height: Int, deep: Bool) -> [String: Any] {
-        [
-            kCVPixelBufferPixelFormatTypeKey as String: deep ? kCVPixelFormatType_64RGBAHalf : kCVPixelFormatType_32BGRA,
-            kCVPixelBufferWidthKey as String: width,
-            kCVPixelBufferHeightKey as String: height,
-            kCVPixelBufferMetalCompatibilityKey as String: true,
-            kCVPixelBufferIOSurfacePropertiesKey as String: [String: Int](),
-        ]
     }
 
     private struct PoolKey: Equatable {
@@ -115,7 +103,7 @@ nonisolated final class SphericalPreviewRenderer: SphericalPreviewRendering, @un
     /// `renderer` to show at once. `completion` receives the submitted picture
     /// on the drawing queue.
     func present(
-        _ frame: SphericalPreviewFrames.Frame,
+        _ frame: SphericalLensFrames,
         view: SphericalView,
         motion: SphericalMotionCorrection? = nil,
         width: Int,
@@ -143,7 +131,7 @@ nonisolated final class SphericalPreviewRenderer: SphericalPreviewRendering, @un
 
     /// Tests: `frame` drawn on the drawing queue, as `present` draws it.
     func drawForTesting(
-        _ frame: SphericalPreviewFrames.Frame, view: SphericalView, motion: SphericalMotionCorrection? = nil,
+        _ frame: SphericalLensFrames, view: SphericalView, motion: SphericalMotionCorrection? = nil,
         into buffer: CVPixelBuffer
     ) throws {
         // Safety: `queue.sync` runs the closure to completion before returning, so
@@ -158,7 +146,7 @@ nonisolated final class SphericalPreviewRenderer: SphericalPreviewRendering, @un
     /// On `queue`. `draw`, stitching a frame drawn before from the copy of
     /// its lens frames converted on its second draw.
     private func render(
-        _ frame: SphericalPreviewFrames.Frame, view: SphericalView, motion: SphericalMotionCorrection?,
+        _ frame: SphericalLensFrames, view: SphericalView, motion: SphericalMotionCorrection?,
         into buffer: CVPixelBuffer
     ) throws {
         defer { scheduleRelease() }
@@ -182,7 +170,7 @@ nonisolated final class SphericalPreviewRenderer: SphericalPreviewRendering, @un
             try Self.draw(frame, view: view, motion: motion, into: buffer)
             return
         }
-        try recipe.render(preparedLenses, through: recipe.viewport(view), at: frame.seconds, motion: motion, into: buffer)
+        try recipe.render(preparedLenses, through: .viewport(view), at: frame.seconds, motion: motion, into: buffer)
     }
 
     /// On `queue`: drops the lens copy once no draw came for `idleRelease`.
@@ -208,7 +196,7 @@ nonisolated final class SphericalPreviewRenderer: SphericalPreviewRendering, @un
         let key = LensPoolKey(width: width, height: height)
         if lensPools[key] == nil {
             var made: CVPixelBufferPool?
-            let attributes = Self.bufferAttributes(width: width, height: height, deep: true)
+            let attributes = SphericalFrameRecipe.bufferAttributes(width: width, height: height, deep: true)
             CVPixelBufferPoolCreate(nil, nil, attributes as CFDictionary, &made)
             lensPools[key] = made
         }
@@ -220,7 +208,7 @@ nonisolated final class SphericalPreviewRenderer: SphericalPreviewRendering, @un
 
     /// On `queue`.
     private func draw(
-        _ frame: SphericalPreviewFrames.Frame,
+        _ frame: SphericalLensFrames,
         view: SphericalView,
         motion: SphericalMotionCorrection?,
         width: Int,
@@ -254,7 +242,7 @@ nonisolated final class SphericalPreviewRenderer: SphericalPreviewRendering, @un
         let key = PoolKey(width: width, height: height, deep: deep)
         if poolKey != key || pool == nil {
             var made: CVPixelBufferPool?
-            let attributes = Self.bufferAttributes(width: width, height: height, deep: deep)
+            let attributes = SphericalFrameRecipe.bufferAttributes(width: width, height: height, deep: deep)
             CVPixelBufferPoolCreate(nil, nil, attributes as CFDictionary, &made)
             pool = made
             poolKey = key

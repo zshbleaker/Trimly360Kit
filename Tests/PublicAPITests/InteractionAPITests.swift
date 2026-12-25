@@ -27,7 +27,7 @@ private final class Preview: SphericalNonRecordingLookPlayer {
         let item = AVPlayerItem(asset: playable)
         item.videoComposition = try await SphericalComposition.videoComposition(
             for: playable, layout: layout, liveView: liveView, previewFrames: frames,
-            renderSize: SphericalComposition.previewRenderSize
+            renderSize: SphericalComposition.previewRenderSize, configuration: SphericalRenderConfiguration.sourceColor
         )
         item.add(SphericalPreviewOutput.make())
         player.replaceCurrentItem(with: item)
@@ -109,7 +109,9 @@ struct InteractionAPITests {
                 _ = preview.presenter.refresh(at: CACurrentMediaTime())
                 try await Task.sleep(for: .milliseconds(10))
             }
-            #expect(preview.frames.latestStitchSeconds == nil)
+            #expect(preview.frames.latestStitchSeconds == nil && !preview.frames.halvesLargeFisheyes)
+            preview.frames.halvesLargeFisheyes = true
+            #expect(preview.frames.halvesLargeFisheyes)
             #expect(preview.presenter.layer.superlayer == nil)
 
             #if os(iOS) || os(visionOS)

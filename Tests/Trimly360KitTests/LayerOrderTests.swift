@@ -12,13 +12,6 @@
 import Foundation
 import Testing
 
-/// A file that names a type its folder may not use.
-private struct Use: Hashable {
-    /// Relative to the sources of the library.
-    let file: String
-    let type: String
-}
-
 private struct Source {
     /// Relative to the sources of the library.
     let path: String
@@ -63,20 +56,6 @@ struct LayerOrderTests {
 
     /// Any folder may use it, and it is the only file outside of one.
     private static let freeFile = "SphericalLog.swift"
-
-    /// What the stitch still knows of the layers above it, until it is handed
-    /// what it needs instead. An entry that no longer occurs fails the test:
-    /// delete it. None is added.
-    private static let exceptions: Set<Use> = [
-        Use(file: "Rendering/SphericalComposition.swift", type: "SphericalPreviewFrames"),
-        Use(file: "Rendering/SphericalComposition.swift", type: "SphericalViewAtlas"),
-        Use(file: "Rendering/SphericalCompositor.swift", type: "SphericalImmersiveCanvas"),
-        Use(file: "Rendering/SphericalCompositor.swift", type: "SphericalPreviewFrames"),
-        Use(file: "Rendering/SphericalCompositor.swift", type: "SphericalPreviewRenderer"),
-        Use(file: "Rendering/SphericalCompositor.swift", type: "SphericalViewAtlas"),
-        Use(file: "Rendering/SphericalFrameRecipe.swift", type: "SphericalLensTextures"),
-        Use(file: "Rendering/SphericalFrameRecipe.swift", type: "SphericalViewAtlas"),
-    ]
 
     private static func sources() throws -> [Source] {
         let root = URL(filePath: #filePath)
@@ -150,21 +129,13 @@ struct LayerOrderTests {
         let sources = try Self.sources()
         let declarations = Self.declarations(in: sources)
         #expect(declarations.count > 100)
-        var found: Set<Use> = []
         for source in sources {
             // The free file has no folder, and may use none.
             let allowed = source.folder.map { (Self.mayUse[$0] ?? []).union([$0]) } ?? []
             for name in source.names.sorted() {
                 guard let home = declarations[name], !allowed.contains(home) else { continue }
-                let use = Use(file: source.path, type: name)
-                found.insert(use)
-                if !Self.exceptions.contains(use) {
-                    Issue.record("\(source.path) names \(name) of \(home)/, which \(source.folder ?? source.path) may not use")
-                }
+                Issue.record("\(source.path) names \(name) of \(home)/, which \(source.folder ?? source.path) may not use")
             }
-        }
-        for gone in Self.exceptions.subtracting(found) {
-            Issue.record("\(gone.file) no longer names \(gone.type) against the order: delete the exception")
         }
     }
 }

@@ -7,8 +7,8 @@ stills.
 
 ``SphericalComposition/playableAsset(from:layout:audio:)`` gathers the lens
 tracks, disabled ones included, into an asset that keeps their ids and times.
-``SphericalComposition/videoComposition(for:layout:liveView:equirectangular:viewportTangentScale:atlas:previewFrames:supersamples:exportTimeRange:renderSize:configuration:)``
-stitches it. The asset of a local file is ``SphericalVideo/asset``, if it was opened with
+``SphericalComposition/videoComposition(for:layout:liveView:previewFrames:renderSize:configuration:)``
+stitches it, in the colour its `configuration` says. The asset of a local file is ``SphericalVideo/asset``, if it was opened with
 `keepingAsset: true`; the file then stays open as long as the value or the asset is in
 use. If you open a raw recording yourself, do it with
 ``SphericalAssetProbe/assetOptions(pathExtension:)``.
@@ -19,7 +19,7 @@ let playable = try await SphericalComposition.playableAsset(from: asset, layout:
 let view = LiveSphericalView()
 let composition = try await SphericalComposition.videoComposition(
     for: playable, layout: layout, liveView: view,
-    renderSize: SphericalComposition.previewRenderSize
+    renderSize: SphericalComposition.previewRenderSize, configuration: SphericalRenderConfiguration.sourceColor
 )
 let item = AVPlayerItem(asset: playable)
 item.videoComposition = composition
@@ -69,7 +69,7 @@ func previewItem(
     let playable = try await SphericalComposition.playableAsset(from: asset, layout: layout)
     let composition = try await SphericalComposition.videoComposition(
         for: playable, layout: layout, liveView: liveView, previewFrames: frames,
-        renderSize: SphericalComposition.previewRenderSize
+        renderSize: SphericalComposition.previewRenderSize, configuration: SphericalRenderConfiguration.sourceColor
     )
     let item = AVPlayerItem(asset: playable)
     item.videoComposition = composition
@@ -85,6 +85,11 @@ set ``SphericalPreviewPresenter/pixelWidth`` when the layer is resized, and
 suspend it in the background. It hides its layer whenever the composition
 stitches instead, which it does when the lens frames of the look-ahead would not
 fit in memory: they are hundreds of megabytes for an 8K recording.
+
+A device may also be too slow for the frames the composition stitches itself, as an
+Apple TV is for two 3840 × 3840 lenses.
+``SphericalPreviewFrames/halvesLargeFisheyes`` makes it stitch from halves of them; it
+is on by default on tvOS only.
 
 A change of the view or of the stabilization shows on the next frame while
 playing. A paused frame has to be drawn again, and how depends on who drew it:

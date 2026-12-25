@@ -25,13 +25,14 @@ func previewAndThumbnail(
     let view = LiveSphericalView()
     let composition = try await SphericalComposition.videoComposition(
         for: playable, layout: layout, liveView: view,
-        renderSize: SphericalComposition.previewRenderSize
+        renderSize: SphericalComposition.previewRenderSize, configuration: SphericalRenderConfiguration.sourceColor
     )
     let item = AVPlayerItem(asset: playable)
     item.videoComposition = composition
 
     let thumbnail = try await SphericalStillComposition.frontThumbnail(
-        from: asset, layout: layout, maximumSize: CGSize(width: 512, height: 288)
+        from: asset, layout: layout, maximumSize: CGSize(width: 512, height: 288),
+        configuration: SphericalRenderConfiguration.sourceColor
     )
     return (item, view, thumbnail)
 }
@@ -89,7 +90,8 @@ struct RenderingAPITests {
             let table = Turntable(secondsPerTurn: 0.4)
             let generator = AVAssetImageGenerator(asset: playable)
             generator.videoComposition = try await SphericalComposition.videoComposition(
-                for: playable, layout: layout, liveView: table, renderSize: CGSize(width: 320, height: 180)
+                for: playable, layout: layout, liveView: table, renderSize: CGSize(width: 320, height: 180),
+                configuration: SphericalRenderConfiguration.sourceColor
             )
             generator.requestedTimeToleranceBefore = .zero
             generator.requestedTimeToleranceAfter = .zero
@@ -113,7 +115,7 @@ struct RenderingAPITests {
         let tiles = try await video.withAsset { asset in
             let (playable, composition) = try await SphericalStillComposition.stitch(
                 from: asset, spec: SphericalRenderSpec(layout: layout, defaultPath: .init(.front), exportMode: .reframed(aspect: .square)).frameSpec, context: .none, views: views,
-                size: CGSize(width: atlas.width, height: atlas.height)
+                size: CGSize(width: atlas.width, height: atlas.height), configuration: SphericalRenderConfiguration.sourceColor
             )
             let generator = AVAssetImageGenerator(asset: playable)
             generator.videoComposition = composition

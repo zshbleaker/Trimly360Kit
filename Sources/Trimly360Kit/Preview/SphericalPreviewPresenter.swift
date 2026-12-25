@@ -65,7 +65,7 @@ public struct SphericalPreviewSource {
 /// // The item: `frames` in its composition, and an output to read it by.
 /// item.videoComposition = try await SphericalComposition.videoComposition(
 ///     for: playable, layout: layout, liveView: liveView, previewFrames: frames,
-///     renderSize: SphericalComposition.previewRenderSize
+///     renderSize: SphericalComposition.previewRenderSize, configuration: SphericalRenderConfiguration.sourceColor
 /// )
 /// item.add(SphericalPreviewOutput.make())
 ///
@@ -119,7 +119,7 @@ public final class SphericalPreviewPresenter {
     #endif
 
     /// The frame the player shows, when its lens frames are here to draw.
-    private var current: (sequence: Int, frame: SphericalPreviewFrames.Frame)? {
+    private var current: (sequence: Int, frame: SphericalLensFrames)? {
         didSet {
             let presents = current != nil
             if presents != (oldValue != nil) { source?.frames.notePresenting(presents, by: self) }

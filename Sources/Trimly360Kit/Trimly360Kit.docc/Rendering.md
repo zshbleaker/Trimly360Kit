@@ -8,7 +8,7 @@ it takes.
 For every frame:
 
 1. The lens frames are stitched, in the working space of the Core Image context.
-2. A still or export (`supersamples`) is first rendered larger where the source is
+2. A still or export is first rendered larger where the source is
    finer than the output, and scaled down to the output's size.
 3. Your ``SphericalRenderConfiguration/process`` step runs on that picture.
 4. The output buffer is tagged with
@@ -55,9 +55,8 @@ beside the composition: the grade it chose, its pixel format, or nothing (`()`).
 
 ## Colour and HDR
 
-Without a configuration the output keeps the colour of the source.
-``SphericalRenderConfiguration/sourceColor`` says the same in words, wherever a
-`configuration` is asked for. An HLG or PQ
+Every composition and still asks for a `configuration`.
+``SphericalRenderConfiguration/sourceColor`` keeps the colour of the source. An HLG or PQ
 source stays HDR; an untagged BT.2020 source is taken as HLG. A 10-bit source is
 rendered in half-float. A log recording keeps its encoding and its tags: nil
 `colorProperties` keeps those of the lens frame, and nothing else would.
@@ -121,5 +120,5 @@ Core Image refuses a render that is above the limit of its context, and
 `CIContext.render(_:to:CVPixelBuffer)` drops the error and leaves the buffer as
 it was. The default limit of an Apple TV is 128 MB, so every frame of such a file
 comes out black there, with no error. That is why the context needs
-``SphericalRenderBudget/memoryTargetMegabytes``. The default configuration sets
-it.
+``SphericalRenderBudget/memoryTargetMegabytes``.
+``SphericalRenderConfiguration/sourceColor`` sets it.

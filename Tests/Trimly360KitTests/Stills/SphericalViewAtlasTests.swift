@@ -124,10 +124,9 @@ struct SphericalViewAtlasTests {
         let output = try buffer(atlas.width, atlas.height, fill: 255)
         let recipe = SphericalFrameRecipe(
             parameters: SphericalKernelParameters(layout: .equirectangular(.full)),
-            viewportTangentScale: 1,
             configuration: .sdr(context: CIContext(options: [.workingColorSpace: NSNull(), .outputColorSpace: NSNull()]))
         )
-        try recipe.render([lens], atlas: atlas, at: 0, into: output)
+        try recipe.render([lens], on: SphericalAtlasTarget(atlas: atlas), through: LiveSphericalView(), at: 0, into: output)
 
         CVPixelBufferLockBaseAddress(output, .readOnly)
         defer { CVPixelBufferUnlockBaseAddress(output, .readOnly) }

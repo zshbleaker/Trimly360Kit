@@ -50,9 +50,7 @@ may name the types of its own and of the folders on its line, and
 
 So reading a file and computing geometry knows nothing of paths, exports, drawing
 or gestures. `LayerOrderTests` holds this table and reads it against the sources:
-a new folder gets a line in the table there and here. It lists the few uses that
-still break the order; one that goes away has to be struck from the list, and none
-is added. The test sees the names of types, not the members that an extension in
+a new folder gets a line in the table there and here. The test sees the names of types, not the members that an extension in
 one folder adds to a type of another, so put such an extension where its callers
 may see it.
 

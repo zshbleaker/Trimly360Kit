@@ -44,7 +44,7 @@ public final class SphericalImmersivePicture {
     private weak var item: AVPlayerItem?
     private var output: SphericalPreviewOutput?
 
-    private var current: (sequence: Int, frame: SphericalPreviewFrames.Frame)? {
+    private var current: (sequence: Int, frame: SphericalLensFrames)? {
         didSet {
             let presents = current != nil
             if presents != (oldValue != nil) { source?.frames.notePresenting(presents, by: self) }
@@ -63,7 +63,7 @@ public final class SphericalImmersivePicture {
     private struct DrawKey: Equatable {
         let sequence: Int
         let motion: SphericalMotionCorrection?
-        let size: SphericalImmersiveCanvas.Size
+        let size: RenderSize
     }
 
     /// A picture that is not attached.
@@ -164,7 +164,7 @@ public final class SphericalImmersivePicture {
         guard let source, let current, player?.currentItem === item,
               source.frames.isDisplay(self), source.frames.defersToDisplay else { return false }
         if !canvasIsForItem {
-            canvas = SphericalImmersiveCanvas(sourcePixelsPerRadian: current.frame.sourcePixelsPerRadian)
+            canvas = SphericalImmersiveCanvas(sourcePixelsPerRadian: current.frame.sourcePixelsPerRadian ?? 0)
             canvasIsForItem = true
         }
         let motion = source.liveView.motion
@@ -207,20 +207,13 @@ public final class SphericalImmersivePicture {
     }
 }
 
-nonisolated extension SphericalPreviewFrames.Frame {
-    var sourcePixelsPerRadian: Double {
-        guard let lens = lenses.lazy.compactMap({ $0 }).first else { return 0 }
-        return recipe.parameters.sourcePixelsPerRadian(textureWidth: Double(CVPixelBufferGetWidth(lens)))
-    }
-}
-
 /// Stitches whole spheres off the main thread, one at a time.
 ///
 /// Safety: `pool`, `poolKey` and `failures` are touched only on the private
 /// serial `queue`; the queue itself is immutable.
 nonisolated final class SphericalSphereDrawing: @unchecked Sendable {
     private struct PoolKey: Equatable {
-        let size: SphericalImmersiveCanvas.Size
+        let size: RenderSize
         let deep: Bool
     }
 
@@ -233,9 +226,9 @@ nonisolated final class SphericalSphereDrawing: @unchecked Sendable {
     private var failures = 0
 
     func draw(
-        _ frame: SphericalPreviewFrames.Frame,
+        _ frame: SphericalLensFrames,
         motion: SphericalMotionCorrection?,
-        size: SphericalImmersiveCanvas.Size,
+        size: RenderSize,
         on renderer: AVSampleBufferVideoRenderer,
         completion: @escaping @Sendable (Double?) -> Void
     ) {
@@ -275,19 +268,19 @@ nonisolated final class SphericalSphereDrawing: @unchecked Sendable {
 
     /// Tests: `frame` as an immersed viewer gets it.
     func stitchedForTesting(
-        _ frame: SphericalPreviewFrames.Frame, size: SphericalImmersiveCanvas.Size
+        _ frame: SphericalLensFrames, size: RenderSize
     ) throws -> SphericalPreviewPicture {
         try queue.sync { SphericalPreviewPicture(pixelBuffer: try stitched(frame, motion: nil, size: size)) }
     }
 
     /// On `queue`.
     private func stitched(
-        _ frame: SphericalPreviewFrames.Frame, motion: SphericalMotionCorrection?, size: SphericalImmersiveCanvas.Size
+        _ frame: SphericalLensFrames, motion: SphericalMotionCorrection?, size: RenderSize
     ) throws -> CVPixelBuffer {
         let key = PoolKey(size: size, deep: frame.recipe.rendersDeep)
         if poolKey != key {
             var made: CVPixelBufferPool?
-            let attributes = SphericalPreviewRenderer.bufferAttributes(width: size.width, height: size.height, deep: key.deep)
+            let attributes = SphericalFrameRecipe.bufferAttributes(width: size.width, height: size.height, deep: key.deep)
             CVPixelBufferPoolCreate(nil, nil, attributes as CFDictionary, &made)
             pool = made
             poolKey = key

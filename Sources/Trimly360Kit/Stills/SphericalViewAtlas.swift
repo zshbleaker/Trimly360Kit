@@ -15,6 +15,7 @@
 //
 
 import CoreGraphics
+import CoreVideo
 import Foundation
 
 /// Several views of the same moment, rendered side by side into one picture from one
@@ -85,5 +86,23 @@ public nonisolated struct SphericalViewAtlas: Hashable, Sendable {
             tiles.append(tile)
         }
         return tiles
+    }
+}
+
+/// The fixed views of an atlas, each in its tile, from one decode of the lens frames.
+/// The view of the composition only steadies them.
+nonisolated struct SphericalAtlasTarget: SphericalFrameTarget, Hashable {
+    let atlas: SphericalViewAtlas
+
+    func draw(
+        _ lenses: SphericalLensTextures, with recipe: SphericalFrameRecipe, through view: any SphericalViewSource,
+        at seconds: Double, into output: CVPixelBuffer
+    ) throws {
+        try recipe.render(
+            lenses,
+            tiles: atlas.views.enumerated().map { .init(projection: .viewport($1), rect: atlas.coreImageTileRect($0)) },
+            black: atlas.unusedCoreImageTileRects,
+            at: seconds, motion: view.motion, into: output
+        )
     }
 }

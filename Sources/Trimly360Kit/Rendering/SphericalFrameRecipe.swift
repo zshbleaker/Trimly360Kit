@@ -6,9 +6,12 @@
 //  caller's processing, and the buffer's colour tags. `SphericalCompositor`
 //  runs it when it is asked for a frame (export, stills, a preview nothing
 //  draws itself), and a 360° player surface runs the same recipe at display
-//  time on the lens frames the compositor kept for it
-//  (`SphericalPreviewFrames`) — one drawing routine, so the two cannot
+//  time on the lens frames the compositor handed to it
+//  (`SphericalLensFrameReceiver`) — one drawing routine, so the two cannot
 //  disagree about a pixel.
+//
+//  Where the picture looks is not its business: a `SphericalFrameTarget` calls
+//  one of the two ways to draw below, one picture or several side by side.
 //
 
 import AVFoundation
@@ -18,9 +21,6 @@ import Foundation
 
 nonisolated struct SphericalFrameRecipe: Sendable {
     let parameters: SphericalKernelParameters
-    /// Applied to the viewport's half width (`ViewportProjection.scalingHalfWidth`):
-    /// 1 in the player, the reframe's aspect against 16:9 in an export.
-    let viewportTangentScale: Double
     /// The colour of the output, and the caller's step for every frame.
     let configuration: SphericalRenderConfiguration
     /// Renders larger and shrinks with Lanczos where the source is finer than
@@ -39,52 +39,85 @@ nonisolated struct SphericalFrameRecipe: Sendable {
         configuration.process?(stitched, space) ?? stitched
     }
 
-    /// The viewport `view` is seen through.
-    func viewport(_ view: SphericalView) -> SphericalOutputProjection {
-        .viewport(view, halfWidthScale: viewportTangentScale)
+    /// Draws the frame of `seconds` on `target`, from `lenses`: one per kernel
+    /// texture, in the kernel's order, nil for a lens that sent nothing. No lens
+    /// at all is a black frame, whatever the target.
+    func render(
+        _ lenses: [CVPixelBuffer?],
+        on target: any SphericalFrameTarget,
+        through view: any SphericalViewSource,
+        at seconds: Double,
+        halvingLargeFisheyes: Bool = false,
+        into output: CVPixelBuffer
+    ) throws {
+        guard let textures = textures(of: lenses, halvingLargeFisheyes: halvingLargeFisheyes) else {
+            renderBlack(into: output)
+            return
+        }
+        try target.draw(textures, with: self, through: view, at: seconds, into: output)
     }
 
-    /// Stitches `lenses` — one per kernel texture, in the kernel's order, nil
-    /// for a lens that sent nothing (drawn black, the size of the other) —
-    /// through `projection` into `output`, processed and tagged as
-    /// `configuration` says. No lens at all is a black frame. `seconds` is
-    /// source composition time (GoPro gravity and `motion` follow it).
+    /// The same for one picture through `projection`.
     func render(
         _ lenses: [CVPixelBuffer?],
         through projection: SphericalOutputProjection,
         at seconds: Double,
         motion: SphericalMotionCorrection? = nil,
-        tvPreview: Bool = false,
+        halvingLargeFisheyes: Bool = false,
         into output: CVPixelBuffer
     ) throws {
-        guard let delivered = lenses.lazy.compactMap({ $0 }).first else {
-            Self.tag(output, as: configuration.colorProperties, source: nil)
-            let bounds = CGRect(x: 0, y: 0, width: CVPixelBufferGetWidth(output), height: CVPixelBufferGetHeight(output))
-            let space = colorSpace(of: output)
-            context.render(CIImage.black.cropped(to: bounds), to: output, bounds: bounds, colorSpace: space)
+        guard let textures = textures(of: lenses, halvingLargeFisheyes: halvingLargeFisheyes) else {
+            renderBlack(into: output)
             return
         }
+        try render(textures, through: projection, at: seconds, motion: motion, into: output)
+    }
+
+    /// A black frame with the output's own tags.
+    func renderBlack(into output: CVPixelBuffer) {
+        Self.tag(output, as: configuration.colorProperties, source: nil)
+        let bounds = CGRect(x: 0, y: 0, width: CVPixelBufferGetWidth(output), height: CVPixelBufferGetHeight(output))
+        let space = colorSpace(of: output)
+        context.render(CIImage.black.cropped(to: bounds), to: output, bounds: bounds, colorSpace: space)
+    }
+
+    /// The images to stitch `lenses` from: a missing lens black at the size of a
+    /// present one, nil when none is present.
+    ///
+    /// `halvingLargeFisheyes` halves lens frames of `largeFisheyePixels` and more on
+    /// each side, for a device whose memory or GPU cannot follow the whole ones: a
+    /// quarter of the memory, and enough for a 1080p viewport. Never where the
+    /// output is supersampled, which is there to use all of the source.
+    func textures(of lenses: [CVPixelBuffer?], halvingLargeFisheyes: Bool = false) -> SphericalLensTextures? {
+        guard let delivered = lenses.lazy.compactMap({ $0 }).first else { return nil }
         let present = CIImage(cvPixelBuffer: delivered)
-        var images = Self.textures(lenses, present: present)
+        var images = lenses.map { lens -> CIImage in
+            if let lens { return CIImage(cvPixelBuffer: lens) }
+            return CIImage.black.cropped(to: present.extent)
+        }
         // The stitch can sample anywhere in both lenses. Materialize the
         // smaller textures before the kernel, whose sampler.size() must see
         // the scaled dimensions for calibrated coordinates to stay aligned.
-        if tvPreview, !supersamples, parameters.kind == .fisheye,
-           present.extent.width >= 3840, present.extent.height >= 3840 {
+        if halvingLargeFisheyes, !supersamples, parameters.kind == .fisheye,
+           present.extent.width >= Self.largeFisheyePixels, present.extent.height >= Self.largeFisheyePixels {
             images = images.map {
                 $0.transformed(by: CGAffineTransform(scaleX: 0.5, y: 0.5))
                     .insertingIntermediate(cache: false)
             }
         }
-        let textures = SphericalLensTextures(
+        return SphericalLensTextures(
             textures: images, delivered: delivered,
             sourceSpace: present.colorSpace, sourceWidth: images[0].extent.width
         )
-        try render(textures, through: projection, at: seconds, motion: motion, into: output)
     }
 
+    /// The side from which a fisheye lens frame is large.
+    static var largeFisheyePixels: CGFloat { 3840 }
+
     /// `render` from images already made of the lens frames — the lens
-    /// frames themselves, or the copy `prepare` converted.
+    /// frames themselves, or the copy `prepare` converted — through `projection`
+    /// into `output`, processed and tagged as `configuration` says. `seconds` is
+    /// source composition time (GoPro gravity and `motion` follow it).
     func render(
         _ lenses: SphericalLensTextures,
         through projection: SphericalOutputProjection,
@@ -149,63 +182,63 @@ nonisolated struct SphericalFrameRecipe: Sendable {
         )
     }
 
-    /// Stitches every view of `atlas` into its tile of `output` (the atlas's
-    /// size) from the same lens frames — one decode, `atlas.views.count`
-    /// pictures. Each tile is the picture `render`
-    /// draws for that view alone at the tile's size, then processed and tagged
-    /// the same way; no lens at all is a black frame, and so is a cell of the
-    /// grid that no view draws.
+    /// One picture of several in an output.
+    struct Tile {
+        let projection: SphericalOutputProjection
+        /// Whole pixels of the output, origin at the bottom left (Core Image).
+        let rect: CGRect
+    }
+
+    /// Stitches every one of `tiles` into its part of `output` from the same lens
+    /// frames, and blanks the parts `black`, which no tile draws: a buffer from a
+    /// pool keeps what it last held there. Each tile is the picture `render`
+    /// draws through that projection alone at the tile's size, processed and
+    /// tagged the same way.
     func render(
-        _ lenses: [CVPixelBuffer?],
-        atlas: SphericalViewAtlas,
+        _ lenses: SphericalLensTextures,
+        tiles: [Tile],
+        black: [CGRect] = [],
         at seconds: Double,
         motion: SphericalMotionCorrection? = nil,
         into output: CVPixelBuffer
     ) throws {
-        let delivered = lenses.lazy.compactMap { $0 }.first
-        Self.tag(output, as: configuration.colorProperties, source: delivered)
-        let bounds = CGRect(x: 0, y: 0, width: CVPixelBufferGetWidth(output), height: CVPixelBufferGetHeight(output))
-        let space = colorSpace(of: output)
-        guard let delivered else {
-            context.render(CIImage.black.cropped(to: bounds), to: output, bounds: bounds, colorSpace: space)
-            return
-        }
-        let present = CIImage(cvPixelBuffer: delivered)
-        let textures = Self.textures(lenses, present: present)
+        Self.tag(output, as: configuration.colorProperties, source: lenses.delivered)
         // One render per tile, each exactly the picture `render` draws for
         // that view, placed at its tile. Not one graph of the pictures translated
         // and composited: measured on macOS 27.2, that renders the
         // untranslated bottom-left tile wrong once tiles are 1920 px, though
         // right at 320.
         let destination = CIRenderDestination(pixelBuffer: output)
-        destination.colorSpace = space
-        let source = CGRect(x: 0, y: 0, width: atlas.tileWidth, height: atlas.tileHeight)
+        destination.colorSpace = colorSpace(of: output)
         var tasks: [CIRenderTask] = []
-        // A grid with more cells than views (three of 2 × 2, five of 3 × 2)
-        // would keep what the pool's buffer last held there.
-        let black = CIImage.black.cropped(to: source)
-        for cell in atlas.unusedCoreImageTileRects {
-            tasks.append(try context.startTask(toRender: black, from: source, to: destination, at: cell.origin))
-        }
-        for (index, view) in atlas.views.enumerated() {
-            let stitched = try picture(
-                textures, sourceWidth: present.extent.width, through: viewport(view),
-                width: atlas.tileWidth, height: atlas.tileHeight, at: seconds, motion: motion
-            )
-            let developed = processed(stitched, deliveredIn: present.colorSpace).cropped(to: source)
+        for rect in black {
+            let source = CGRect(origin: .zero, size: rect.size)
             tasks.append(try context.startTask(
-                toRender: developed, from: source, to: destination, at: atlas.coreImageTileRect(index).origin
+                toRender: CIImage.black.cropped(to: source), from: source, to: destination, at: rect.origin
             ))
+        }
+        for tile in tiles {
+            let source = CGRect(origin: .zero, size: tile.rect.size)
+            let stitched = try picture(
+                lenses.textures, sourceWidth: lenses.sourceWidth, through: tile.projection,
+                width: Int(source.width), height: Int(source.height), at: seconds, motion: motion
+            )
+            let developed = processed(stitched, deliveredIn: lenses.sourceSpace).cropped(to: source)
+            tasks.append(try context.startTask(toRender: developed, from: source, to: destination, at: tile.rect.origin))
         }
         for task in tasks { _ = try task.waitUntilCompleted() }
     }
 
-    /// One texture per lens, a missing lens black at the size of a present one.
-    private static func textures(_ lenses: [CVPixelBuffer?], present: CIImage) -> [CIImage] {
-        lenses.map { lens -> CIImage in
-            if let lens { return CIImage(cvPixelBuffer: lens) }
-            return CIImage.black.cropped(to: present.extent)
-        }
+    /// What a buffer to draw into is: 8-bit BGRA, or half-float for a deep or HDR
+    /// output, the formats the compositor renders into.
+    static func bufferAttributes(width: Int, height: Int, deep: Bool) -> [String: Any] {
+        [
+            kCVPixelBufferPixelFormatTypeKey as String: deep ? kCVPixelFormatType_64RGBAHalf : kCVPixelFormatType_32BGRA,
+            kCVPixelBufferWidthKey as String: width,
+            kCVPixelBufferHeightKey as String: height,
+            kCVPixelBufferMetalCompatibilityKey as String: true,
+            kCVPixelBufferIOSurfacePropertiesKey as String: [String: Int](),
+        ]
     }
 
     /// The unprocessed stitch through `projection`, `width` × `height` with its

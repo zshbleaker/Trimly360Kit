@@ -22,7 +22,8 @@ func frontThumbnail(of url: URL) async throws -> CGImage? {
     let video = try await SphericalVideo.open(url, keepingAsset: true)
     guard let layout = video.inspection.layout, let asset = video.asset else { return nil }
     return try await SphericalStillComposition.frontThumbnail(
-        from: asset, layout: layout, maximumSize: CGSize(width: 512, height: 288)
+        from: asset, layout: layout, maximumSize: CGSize(width: 512, height: 288),
+        configuration: SphericalRenderConfiguration.sourceColor
     )
 }
 ```

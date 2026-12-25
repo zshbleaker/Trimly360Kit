@@ -5,8 +5,8 @@
 //  What a stitch has to know about colour, and nothing about how the caller
 //  decided it: the tags of the output, how deep it renders, the Core Image
 //  context it renders with, and an optional step for every frame. A caller that
-//  grades hands its grade in here; `sourceColor` keeps the colour of the source,
-//  and is what a caller gets who says nothing.
+//  grades hands its grade in here; `sourceColor` keeps the colour of the source.
+//  Neither is a default: a grade that was forgotten would still run.
 //
 
 @_spi(Trimly360Kit) import TrimlyMediaKit
@@ -18,8 +18,8 @@ import Foundation
 ///
 /// For every frame, in this order:
 /// 1. the lens frames are stitched, in the working space of ``context``;
-/// 2. a stitch rendered larger than the output (the `supersamples` of
-///    ``SphericalComposition``) is scaled down to the output's size;
+/// 2. a stitch rendered larger than the output, as for a still or an export, is
+///    scaled down to the output's size;
 /// 3. ``process`` runs on that picture;
 /// 4. the output buffer is tagged with ``colorProperties``, and the result is
 ///    rendered into it in the colour space these tags describe.
@@ -103,13 +103,13 @@ public nonisolated struct SphericalRenderBudget: Equatable, Sendable {
     }
 }
 
-// MARK: - Default
+// MARK: - The colour of the source
 
 nonisolated extension SphericalRenderConfiguration {
     /// Keeps the colour, the tags and the depth of the source, without a step of
-    /// its own: what a composition or a still does that is given no configuration.
+    /// its own.
     ///
-    /// Pass it to say so where colour matters, or call it from a provider of your
+    /// Pass it to a composition or a still, or call it from a provider of your
     /// own to build on what it gives. Its Core Image contexts are shared by the
     /// whole process.
     ///

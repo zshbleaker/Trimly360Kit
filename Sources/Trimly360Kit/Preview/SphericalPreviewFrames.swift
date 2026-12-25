@@ -14,7 +14,8 @@
 //  AVPlayer's, and it has no knob.
 //
 //  So while a player surface draws the picture itself, the compositor does
-//  not stitch at all. It leaves the lens frames of each request here, with
+//  not stitch at all. It leaves the lens frames of each request here (this is
+//  its `SphericalLensFrameReceiver`), with
 //  the recipe that draws them, and answers the request with a placeholder.
 //  The surface (`SphericalPreviewPresenter`) asks the item's video output
 //  which composition time is on screen at each display refresh, takes that
@@ -101,7 +102,7 @@ public nonisolated final class SphericalPreviewOutput: AVPlayerItemVideoOutput, 
 /// player, kept for as long as the player lives.
 ///
 /// Give the same object to
-/// ``SphericalComposition/videoComposition(for:layout:liveView:equirectangular:viewportTangentScale:atlas:previewFrames:supersamples:exportTimeRange:renderSize:configuration:)``
+/// ``SphericalComposition/videoComposition(for:layout:liveView:previewFrames:renderSize:configuration:)``
 /// and, in a ``SphericalPreviewSource``, to ``SphericalPreviewPresenter``. While the
 /// presenter draws, the composition leaves the lens frames here instead of stitching
 /// them, so the view is applied when a frame is shown and a drag follows the finger.
@@ -116,25 +117,12 @@ public nonisolated final class SphericalPreviewOutput: AVPlayerItemVideoOutput, 
 // Safety: every mutable field below (frame queue, attached surfaces,
 // placeholders, premise bookkeeping) is read and written only inside
 // `locked { }`, i.e. while `lock` is held; the rest are immutable `let`s.
-public nonisolated final class SphericalPreviewFrames: @unchecked Sendable {
-    /// The lens frames of one composition time, and how to draw them.
-    ///
-    /// Safety: `lenses` holds non-Sendable `CVPixelBuffer`s; a `Frame` is
-    /// immutable and is moved through the queue to the one drawing surface,
-    /// which `SphericalPreviewBufferCopy`'s fence makes safe to read.
-    nonisolated struct Frame: @unchecked Sendable {
-        /// Composition time.
-        let seconds: Double
-        /// One per kernel texture, in the kernel's order (a side-by-side
-        /// frame twice); nil for a lens that sent nothing.
-        let lenses: [CVPixelBuffer?]
-        let recipe: SphericalFrameRecipe
-        /// Seconds per frame of the composition (its `frameDuration`); nil
-        /// when not known. What the budget counts the look-ahead in.
-        var frameInterval: Double? = nil
-        /// The GPU copy filling `lenses` when this is the queue's own copy;
-        /// `take` waits for it before anyone reads a pixel.
-        var copy: SphericalPreviewBufferCopy.Copy? = nil
+public nonisolated final class SphericalPreviewFrames: SphericalLensFrameReceiver, @unchecked Sendable {
+    /// Lens frames in the queue: this queue's own copies.
+    private struct Held {
+        let frame: SphericalLensFrames
+        /// The GPU copy filling them; `take` waits for it before anyone reads a pixel.
+        let copy: SphericalPreviewBufferCopy.Copy
     }
 
     /// Frames arriving this long without the drawing surface refreshing
@@ -150,7 +138,7 @@ public nonisolated final class SphericalPreviewFrames: @unchecked Sendable {
 
     private let lock = NSLock()
     private let bufferCopy = SphericalPreviewBufferCopy()
-    private var queue = SphericalFrameQueue<Frame>()
+    private var queue = SphericalFrameQueue<Held>()
     /// The surfaces attached, oldest first; the newest still alive draws.
     /// More than one is attached while an interface swaps layouts — the
     /// outgoing surface is still in its window as the new one attaches — and
@@ -179,14 +167,11 @@ public nonisolated final class SphericalPreviewFrames: @unchecked Sendable {
     /// Composition times whose latest request was deferred, newest last.
     private var deferredTimes: [Double] = []
     private var lastStitch: Double?
+    private var halves = largeFisheyesHalvedByDefault
     /// The time of the frame stitched last, in seconds, on tvOS, where the
     /// composition draws the preview itself; nil elsewhere. That it moves shows a
     /// player that is still filling its queue before its clock starts.
     public var latestStitchSeconds: Double? { locked { lastStitch } }
-
-    func noteStitch(at seconds: Double) {
-        locked { lastStitch = seconds }
-    }
 
     /// A premise this player's preview cannot rely on, once seen broken: the
     /// compositor stitches from then on (until the next item, or for good
@@ -335,7 +320,7 @@ public nonisolated final class SphericalPreviewFrames: @unchecked Sendable {
     /// draw. False — nothing kept — when no surface draws: the compositor
     /// stitches the request itself. One call decides, so a request is never
     /// answered with a placeholder nobody draws.
-    func put(_ frame: Frame) -> Bool {
+    func put(_ frame: SphericalLensFrames) -> Bool {
         let cost = Self.cost(of: frame.lenses)
         let time = now()
         let (admitted, note) = admit(cost: cost, interval: frame.frameInterval, complete: !frame.lenses.contains { $0 == nil }, at: time)
@@ -354,8 +339,8 @@ public nonisolated final class SphericalPreviewFrames: @unchecked Sendable {
             locked { forgetDeferral(at: frame.seconds) }
             return false
         }
-        let owned = Frame(
-            seconds: frame.seconds, lenses: copy.lenses, recipe: frame.recipe, frameInterval: frame.frameInterval, copy: copy
+        let owned = SphericalLensFrames(
+            seconds: frame.seconds, lenses: copy.lenses, recipe: frame.recipe, frameInterval: frame.frameInterval
         )
         let (kept, notify): (Bool, (@Sendable () -> Void)?) = locked {
             guard defers else {
@@ -363,7 +348,7 @@ public nonisolated final class SphericalPreviewFrames: @unchecked Sendable {
                 return (false, nil)
             }
             // Counted as the source's, the size the budget was decided on.
-            queue.put(owned, at: owned.seconds, cost: cost)
+            queue.put(Held(frame: owned, copy: copy), at: owned.seconds, cost: cost)
             noteDeferral(at: owned.seconds)
             if unrefreshedSince == nil { unrefreshedSince = time }
             return (true, onActivity)
@@ -376,7 +361,7 @@ public nonisolated final class SphericalPreviewFrames: @unchecked Sendable {
     /// screen, with the player at `rate`. `sequence` changes when the time is
     /// composed again.
     /// Only the drawing surface takes, so a take is a refresh too.
-    func take(at seconds: Double, rate: Double) -> (sequence: Int, frame: Frame)? {
+    func take(at seconds: Double, rate: Double) -> (sequence: Int, frame: SphericalLensFrames)? {
         let (taken, resumed) = locked {
             let resumed = refreshed()
             let taken = queue.take(at: seconds, rate: rate).map { ($0.sequence, $0.payload) }
@@ -386,8 +371,8 @@ public nonisolated final class SphericalPreviewFrames: @unchecked Sendable {
         if resumed { SphericalLog.write(.info, category: .media, "preview.resumed; the surface takes frames again") }
         // Outside the lock: the compositor's next put must not wait for it.
         // Frames of look-ahead after the commit, the blit is long done.
-        guard let taken, taken.1.copy?.waitUntilCopied() != false else { return nil }
-        return taken
+        guard let (sequence, held) = taken, held.copy.waitUntilCopied() else { return nil }
+        return (sequence, held.frame)
     }
 
     /// Tells the preview to draw the frame on screen again, after the view or the
@@ -400,6 +385,57 @@ public nonisolated final class SphericalPreviewFrames: @unchecked Sendable {
     public func removeAll() {
         locked { queue.removeAll() }
         bufferCopy.reset()
+    }
+
+    // MARK: - Frames nobody took
+
+    /// Whether the composition stitches fisheye lens frames of 3840 × 3840 pixels and
+    /// more from halves of them, while it draws the preview itself.
+    ///
+    /// For a device that cannot stitch such frames in time: halves take a quarter of the
+    /// memory and of the reading, and the picture is softer. True on tvOS, where the composition always draws, and false
+    /// elsewhere. It is read for every frame. What a ``SphericalPreviewPresenter`` draws
+    /// is not changed, nor is anything that is exported.
+    public var halvesLargeFisheyes: Bool {
+        get { locked { halves } }
+        set { locked { halves = newValue } }
+    }
+
+    static var largeFisheyesHalvedByDefault: Bool {
+        #if os(tvOS)
+        true
+        #else
+        false
+        #endif
+    }
+
+    /// The compositor's: the viewport, as it draws it, or for an immersed viewer the
+    /// whole sphere, larger than this item's window picture: at that size it would leave
+    /// 5 pixels a degree all round. The player's own layer is not on screen meanwhile.
+    /// The size is decided once and then kept, since the memory it is measured against
+    /// moves; without a lens frame to measure there is none yet.
+    func composedPicture(of frame: SphericalLensFrames, after size: RenderSize?) -> SphericalComposedPicture {
+        let (surroundsViewer, halves) = locked { (wholeSphere, self.halves) }
+        guard surroundsViewer else { return SphericalComposedPicture(halvesLargeFisheyes: halves) }
+        var picture = SphericalComposedPicture(target: SphericalWholeSphereTarget(), size: size)
+        if size == nil, let density = frame.sourcePixelsPerRadian {
+            let decided = SphericalImmersiveCanvas.composed(
+                sourcePixelsPerRadian: density, bytesPerPixel: frame.recipe.rendersDeep ? 8 : 4,
+                frameInterval: frame.frameInterval, memoryCeiling: memoryCeiling
+            )
+            SphericalLog.write(.info, category: .media, "compositor.sphere \(decided.width)×\(decided.height)")
+            picture.size = decided
+        }
+        return picture
+    }
+
+    /// The compositor's: a target of this box's own is the whole sphere.
+    func noteComposed(_ buffer: CVPixelBuffer, as picture: SphericalComposedPicture, at seconds: Double) {
+        let isWhole = picture.target != nil
+        Self.markWholeSphere(isWhole, buffer)
+        #if os(tvOS)
+        if !isWhole { locked { lastStitch = seconds } }
+        #endif
     }
 
     // MARK: - Premises (see the file header)
@@ -515,7 +551,7 @@ public nonisolated final class SphericalPreviewFrames: @unchecked Sendable {
 
     /// Under the lock.
     private func noteDeferral(at seconds: Double) {
-        deferredTimes.removeAll { abs($0 - seconds) < SphericalFrameQueue<Frame>.matchTolerance }
+        deferredTimes.removeAll { abs($0 - seconds) < SphericalFrameQueue<Held>.matchTolerance }
         deferredTimes.append(seconds)
         // The look-ahead and a little more, at any frame rate.
         if deferredTimes.count > 512 { deferredTimes.removeFirst(deferredTimes.count - 512) }
@@ -523,12 +559,12 @@ public nonisolated final class SphericalPreviewFrames: @unchecked Sendable {
 
     /// Under the lock: `seconds` was composed again and not deferred.
     private func forgetDeferral(at seconds: Double) {
-        deferredTimes.removeAll { abs($0 - seconds) < SphericalFrameQueue<Frame>.matchTolerance }
+        deferredTimes.removeAll { abs($0 - seconds) < SphericalFrameQueue<Held>.matchTolerance }
     }
 
     /// Under the lock.
     private func wasDeferred(at seconds: Double) -> Bool {
-        deferredTimes.contains { abs($0 - seconds) < SphericalFrameQueue<Frame>.matchTolerance }
+        deferredTimes.contains { abs($0 - seconds) < SphericalFrameQueue<Held>.matchTolerance }
     }
 
     /// Whether the compositor may leave a frame of `cost` bytes, every

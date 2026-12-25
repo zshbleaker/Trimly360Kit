@@ -48,6 +48,12 @@ public nonisolated enum SphericalFrameViews: Hashable, Sendable {
         return aspect.viewportTangentScale
     }
 
+    /// Where a composition draws these views.
+    var target: any SphericalFrameTarget {
+        if let atlas { return SphericalAtlasTarget(atlas: atlas) }
+        return SphericalViewportTarget(tangentScale: viewportTangentScale)
+    }
+
     /// The atlas, if the views are one; nil otherwise.
     public var atlas: SphericalViewAtlas? {
         if case .atlas(let atlas) = self { return atlas }
@@ -65,8 +71,8 @@ public nonisolated enum SphericalFrameViews: Hashable, Sendable {
         case .fixed(let view), .square(let view), .viewport(let view, _):
             return LiveSphericalView(view)
         case .atlas(let atlas):
-            // The compositor reads the atlas's own views; the box only
-            // carries the first for anything that asks it.
+            // Its target looks through the atlas's own views; this one only
+            // steadies them.
             return LiveSphericalView(atlas.views.first ?? .front)
         case .path(let path):
             return LiveSphericalView(path)

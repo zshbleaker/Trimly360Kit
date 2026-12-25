@@ -4,7 +4,7 @@
 //
 //  What a composition is built with, down to its instruction. A caller who hands
 //  over a `SphericalRenderSpec` has to get what one gets who takes the spec apart
-//  and fills in every argument, and `.sourceColor` has to be the default colour.
+//  and says every part of the render, and `.sourceColor` keeps the source's tags.
 //
 
 import AVFoundation
@@ -62,13 +62,13 @@ struct SphericalRenderSpecCompositionTests {
             timeline = view.timeline
             draft = view.draft
             motion = view.motion
-            isWholeSphere = instruction.outputsEquirectangular
-            atlas = instruction.atlas
+            isWholeSphere = instruction.target is SphericalWholeSphereTarget
+            atlas = (instruction.target as? SphericalAtlasTarget)?.atlas
+            tangentScale = (instruction.target as? SphericalViewportTarget)?.tangentScale ?? 1
             exportTimeRange = instruction.exportTimeRange
-            hasPreview = instruction.previewFrames != nil
+            hasPreview = instruction.receiver != nil
             let recipe = instruction.recipe
             parameters = recipe.parameters
-            tangentScale = recipe.viewportTangentScale
             supersamples = recipe.supersamples
             colorProperties = recipe.configuration.colorProperties
             isHDR = recipe.configuration.isHDR
@@ -159,20 +159,26 @@ struct SphericalRenderSpecCompositionTests {
     }
 
     /// The spec taken apart by the caller, as an export wrote it before the library did.
-    private func byHand(_ export: Export, _ playable: AVAsset, configuration: SphericalRenderConfiguration.Provider? = nil) async throws -> Facts {
+    private func byHand(
+        _ export: Export, _ playable: AVAsset,
+        configuration: SphericalRenderConfiguration.Provider = SphericalRenderConfiguration.sourceColor
+    ) async throws -> Facts {
         let spec = export.spec
         let full = CGSize(width: spec.renderSize.width, height: spec.renderSize.height)
-        return try Facts(await SphericalComposition.videoComposition(
-            for: playable,
+        let target: any SphericalFrameTarget = switch spec.exportMode {
+        case .equirectangular: SphericalWholeSphereTarget()
+        case .reframed: SphericalViewportTarget(tangentScale: spec.exportMode.viewportTangentScale)
+        }
+        return try Facts(await SphericalComposition.compose(
+            playable,
             layout: spec.layout,
-            liveView: LiveSphericalView(export.clipPath ?? spec.defaultPath, motion: spec.motion),
-            equirectangular: spec.writesProjection,
-            viewportTangentScale: spec.exportMode.viewportTangentScale,
+            view: LiveSphericalView(export.clipPath ?? spec.defaultPath, motion: spec.motion),
+            target: target,
             supersamples: true,
             exportTimeRange: export.range,
             renderSize: export.renderSize ?? full,
-            configuration: configuration
-        ))
+            configuring: { (configuration: try await configuration($0, $1), context: ()) }
+        ).composition)
     }
 
     /// The same export from its spec, with what the caller's closure was asked.
@@ -206,7 +212,6 @@ struct SphericalRenderSpecCompositionTests {
         let fromSpec = try await fromSpec(export, playable)
         #expect(fromSpec.facts == byHand)
         #expect(fromSpec.asked == asked.withLock { $0 })
-        #expect(try await self.byHand(export, playable) == byHand, "no configuration is the source's colour")
         return fromSpec.facts
     }
 
@@ -253,9 +258,10 @@ struct SphericalRenderSpecCompositionTests {
     func pixels() async throws {
         try await withPlayable(tracks: 2) { playable, ids in
             let spec = try Self.portrait(ids).spec, size = CGSize(width: 90, height: 160)
-            let byHand = try await SphericalComposition.videoComposition(
-                for: playable, layout: spec.layout, liveView: LiveSphericalView(spec.defaultPath, motion: spec.motion),
-                viewportTangentScale: spec.exportMode.viewportTangentScale, supersamples: true, renderSize: size
+            let byHand = try await SphericalComposition.compose(
+                playable, layout: spec.layout, view: LiveSphericalView(spec.defaultPath, motion: spec.motion),
+                target: SphericalViewportTarget(tangentScale: spec.exportMode.viewportTangentScale),
+                supersamples: true, renderSize: size, configuration: SphericalRenderConfiguration.sourceColor
             )
             let fromSpec = try await SphericalComposition.videoComposition(
                 for: playable, rendering: spec, exportTimeRange: nil, renderSize: size
@@ -268,7 +274,7 @@ struct SphericalRenderSpecCompositionTests {
 
     // MARK: - The colour of the source
 
-    @Test("naming the colour of the source is saying nothing, for SDR, HLG and PQ", arguments: [
+    @Test("the colour of the source keeps its tags, for SDR, HLG and PQ", arguments: [
         [AVVideoColorPrimaries_P3_D65, AVVideoTransferFunction_ITU_R_709_2, AVVideoYCbCrMatrix_ITU_R_709_2],
         [AVVideoColorPrimaries_ITU_R_2020, AVVideoTransferFunction_ITU_R_2100_HLG, AVVideoYCbCrMatrix_ITU_R_2020],
         [AVVideoColorPrimaries_ITU_R_2020, AVVideoTransferFunction_SMPTE_ST_2084_PQ, AVVideoYCbCrMatrix_ITU_R_2020],
@@ -276,10 +282,8 @@ struct SphericalRenderSpecCompositionTests {
     func sourceColor(_ tags: [String]) async throws {
         let properties = [AVVideoColorPrimariesKey: tags[0], AVVideoTransferFunctionKey: tags[1], AVVideoYCbCrMatrixKey: tags[2]]
         try await withPlayable(tracks: 1, colorProperties: properties) { playable, _ in
-            let silent = try await byHand(Self.still(), playable)
-            let named = try await byHand(Self.still(), playable, configuration: SphericalRenderConfiguration.sourceColor)
-            #expect(named == silent)
-            #expect(silent.colorTags == tags && silent.isHDR == (tags[1] != AVVideoTransferFunction_ITU_R_709_2))
+            let facts = try await compare(Self.still(), playable)
+            #expect(facts.colorTags == tags && facts.isHDR == (tags[1] != AVVideoTransferFunction_ITU_R_709_2))
         }
     }
 

@@ -69,7 +69,6 @@ struct SphericalLensReuseTests {
     private static func recipe(_ layout: SphericalLayout) throws -> SphericalFrameRecipe {
         SphericalFrameRecipe(
             parameters: SphericalKernelParameters(layout: layout),
-            viewportTangentScale: 1,
             configuration: .sdr(context: SphericalContexts.context(output: CGColorSpace.sRGB, memoryTarget: SphericalRenderMemory.floorMegabytes))
         )
     }
@@ -168,7 +167,7 @@ struct SphericalLensReuseTests {
     func preparedMatchesDirect(format: OSType) throws {
         let recipe = try Self.recipe(.dualFisheye(.twoTracks(lens0: 1, lens1: 2), try Self.x5()))
         let lenses: [CVPixelBuffer?] = [try Self.lens(format: format, seed: 0), try Self.lens(format: format, seed: 90)]
-        let projection = recipe.viewport(Self.view)
+        let projection = SphericalOutputProjection.viewport(Self.view)
 
         let direct = try Self.output()
         try recipe.render(lenses, through: projection, at: 0, into: direct)
@@ -189,7 +188,7 @@ struct SphericalLensReuseTests {
         let format = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
         let recipe = try Self.recipe(.dualFisheye(.twoTracks(lens0: 1, lens1: 2), try Self.x5()))
         let lens = try Self.lens(format: format, seed: 30)
-        let projection = recipe.viewport(Self.view)
+        let projection = SphericalOutputProjection.viewport(Self.view)
         for lenses in [[lens, lens], [lens, nil], [nil, lens]] as [[CVPixelBuffer?]] {
             var made = 0
             let prepared = try #require(try recipe.prepare(lenses) { width, height in
@@ -214,7 +213,7 @@ struct SphericalLensReuseTests {
         let format = kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
         let recipe = try Self.recipe(.dualFisheye(.twoTracks(lens0: 1, lens1: 2), try Self.x5()))
         let lenses: [CVPixelBuffer?] = [try Self.lens(format: format, seed: 0), try Self.lens(format: format, seed: 90)]
-        let frame = SphericalPreviewFrames.Frame(seconds: 3, lenses: lenses, recipe: recipe)
+        let frame = SphericalLensFrames(seconds: 3, lenses: lenses, recipe: recipe)
         // Comparing pictures may take seconds; that must not count as idling.
         let renderer = SphericalPreviewRenderer(idleRelease: 600)
 

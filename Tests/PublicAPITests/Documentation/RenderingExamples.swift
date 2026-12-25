@@ -32,7 +32,7 @@ func previewItem(
     let playable = try await SphericalComposition.playableAsset(from: asset, layout: layout)
     let composition = try await SphericalComposition.videoComposition(
         for: playable, layout: layout, liveView: liveView, previewFrames: frames,
-        renderSize: SphericalComposition.previewRenderSize
+        renderSize: SphericalComposition.previewRenderSize, configuration: SphericalRenderConfiguration.sourceColor
     )
     let item = AVPlayerItem(asset: playable)
     item.videoComposition = composition
@@ -232,10 +232,8 @@ struct RenderingExampleTests {
                 from: asset, layout: layout, maximumSize: CGSize(width: 512, height: 288),
                 configuration: SphericalRenderConfiguration.sourceColor
             )
-            let silent = try await SphericalStillComposition.frontThumbnail(
-                from: asset, layout: layout, maximumSize: CGSize(width: 512, height: 288)
-            )
-            #expect(thumbnail.dataProvider?.data == silent.dataProvider?.data)
+            let off = try video.colour(at: .front, layout: layout) - middle(of: thumbnail)
+            #expect(max(abs(off.x), abs(off.y), abs(off.z)) < 8, "\(off)")
         }
     }
 

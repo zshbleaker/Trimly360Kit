@@ -40,7 +40,8 @@ struct SphericalImmersivePictureTests {
         // A view that is not the front: the sphere must not turn with it.
         let composition = try await SphericalComposition.videoComposition(
             for: playable, layout: layout, liveView: LiveSphericalView(SphericalView(yawDegrees: 70, pitchDegrees: 20)),
-            previewFrames: frames, renderSize: CGSize(width: 192, height: 108)
+            previewFrames: frames, renderSize: CGSize(width: 192, height: 108),
+            configuration: SphericalRenderConfiguration.sourceColor
         )
         return Stitch(url: url, playable: playable, composition: composition)
     }

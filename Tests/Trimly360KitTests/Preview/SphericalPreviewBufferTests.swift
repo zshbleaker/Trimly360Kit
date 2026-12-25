@@ -17,7 +17,6 @@ struct SphericalPreviewBufferTests {
     private func recipe() -> SphericalFrameRecipe {
         SphericalFrameRecipe(
             parameters: SphericalKernelParameters(layout: .equirectangular(.full)),
-            viewportTangentScale: 1,
             configuration: .sdr(context: CIContext())
         )
     }

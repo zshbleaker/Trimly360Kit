@@ -132,7 +132,6 @@ struct SphericalSharedContextTests {
         )
         let recipe = SphericalFrameRecipe(
             parameters: SphericalKernelParameters(layout: layout),
-            viewportTangentScale: 1,
             configuration: .sdr(context: context)
         )
         try recipe.render(lenses, through: .viewport(SphericalView()), at: 0, into: output)

@@ -12,7 +12,8 @@ func frontThumbnail(of url: URL) async throws -> CGImage? {
     let video = try await SphericalVideo.open(url, keepingAsset: true)
     guard let layout = video.inspection.layout, let asset = video.asset else { return nil }
     return try await SphericalStillComposition.frontThumbnail(
-        from: asset, layout: layout, maximumSize: CGSize(width: 512, height: 288)
+        from: asset, layout: layout, maximumSize: CGSize(width: 512, height: 288),
+        configuration: SphericalRenderConfiguration.sourceColor
     )
 }
 ```
@@ -84,20 +85,22 @@ The package brings its own privacy manifest.
 
 A composition stitches the video, so `AVPlayer`, `AVAssetReader`,
 `AVAssetImageGenerator` and `AVAssetExportSession` work with it. `AVPlayerItem`
-is made on the main actor, so run these lines there:
+is made on the main actor, so run these lines there. `sourceColor` keeps the colour of
+the source; a configuration of your own can grade the picture:
 
 ```swift
 let playable = try await SphericalComposition.playableAsset(from: asset, layout: layout)
 let view = LiveSphericalView()
 let composition = try await SphericalComposition.videoComposition(
     for: playable, layout: layout, liveView: view,
-    renderSize: SphericalComposition.previewRenderSize
+    renderSize: SphericalComposition.previewRenderSize, configuration: SphericalRenderConfiguration.sourceColor
 )
 let item = AVPlayerItem(asset: playable)
 item.videoComposition = composition
 
 let thumbnail = try await SphericalStillComposition.frontThumbnail(
-    from: asset, layout: layout, maximumSize: CGSize(width: 512, height: 288)
+    from: asset, layout: layout, maximumSize: CGSize(width: 512, height: 288),
+    configuration: SphericalRenderConfiguration.sourceColor
 )
 ```
 

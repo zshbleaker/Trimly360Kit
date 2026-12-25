@@ -161,7 +161,6 @@ struct SphericalSupersamplingTests {
         let output = try pixelBuffer(width: 256, height: 128)
         let recipe = SphericalFrameRecipe(
             parameters: SphericalKernelParameters(layout: .equirectangular(.full)),
-            viewportTangentScale: 1,
             configuration: .sdr(context: CIContext(options: [.workingColorSpace: NSNull(), .outputColorSpace: NSNull(), .cacheIntermediates: false])),
             supersamples: supersamples
         )

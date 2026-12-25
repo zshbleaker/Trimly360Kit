@@ -112,7 +112,7 @@ struct SphericalRenderMemoryTests {
     }
 
     /// The X5's two 3840² lenses through a context capped at `megabytes`.
-    private func renderX5Lenses(memoryTarget megabytes: Int, tvPreview: Bool = false) throws -> CVPixelBuffer {
+    private func renderX5Lenses(memoryTarget megabytes: Int, halving: Bool = false) throws -> CVPixelBuffer {
         var calibration = try #require(Insta360Calibration.parseV6(Insta360Stub.x5OffsetV6))
         calibration.window = SensorWindow(sourceWidth: 5376, sourceHeight: 5376, width: 5312, height: 5312)
         let context = CIContext(options: [
@@ -124,20 +124,19 @@ struct SphericalRenderMemoryTests {
         ])
         let recipe = SphericalFrameRecipe(
             parameters: SphericalKernelParameters(layout: .dualFisheye(.twoTracks(lens0: 1, lens1: 2), calibration)),
-            viewportTangentScale: 1,
             configuration: .sdr(context: context)
         )
         let target = try output()
         try recipe.render(
             [try lens(side: 3840, seed: 0), try lens(side: 3840, seed: 1)],
-            through: .viewport(SphericalView()), at: 0, tvPreview: tvPreview, into: target
+            through: .viewport(SphericalView()), at: 0, halvingLargeFisheyes: halving, into: target
         )
         return target
     }
 
-    @Test("the TV preview fits the default 128 MB budget and preserves lens coordinates", .stitchesOnGPU)
-    func tvPreviewSize() throws {
-        let preview = try renderX5Lenses(memoryTarget: 128, tvPreview: true)
+    @Test("halved lens frames fit the default 128 MB budget of an Apple TV and keep the lens coordinates", .stitchesOnGPU)
+    func halvedLensFrames() throws {
+        let preview = try renderX5Lenses(memoryTarget: 128, halving: true)
         #expect(try untouchedShare(preview) < 0.01)
         let reference = try renderX5Lenses(memoryTarget: 384)
         CVPixelBufferLockBaseAddress(preview, .readOnly)

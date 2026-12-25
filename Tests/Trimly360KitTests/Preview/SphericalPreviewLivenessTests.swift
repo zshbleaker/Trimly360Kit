@@ -28,7 +28,6 @@ struct SphericalPreviewLivenessTests {
     private func recipe() -> SphericalFrameRecipe {
         SphericalFrameRecipe(
             parameters: SphericalKernelParameters(layout: .equirectangular(.full)),
-            viewportTangentScale: 1,
             configuration: .sdr(context: CIContext())
         )
     }
@@ -40,8 +39,8 @@ struct SphericalPreviewLivenessTests {
         return try #require(made)
     }
 
-    private func frame(_ seconds: Double, _ lens: CVPixelBuffer, interval: Double? = nil) -> SphericalPreviewFrames.Frame {
-        SphericalPreviewFrames.Frame(seconds: seconds, lenses: [lens], recipe: recipe(), frameInterval: interval)
+    private func frame(_ seconds: Double, _ lens: CVPixelBuffer, interval: Double? = nil) -> SphericalLensFrames {
+        SphericalLensFrames(seconds: seconds, lenses: [lens], recipe: recipe(), frameInterval: interval)
     }
 
     @Test("frames stop being deferred to a surface that stopped refreshing, and are again at its next refresh")

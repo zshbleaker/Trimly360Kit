@@ -62,31 +62,26 @@ public nonisolated enum SphericalStillComposition {
     ///   - size: The size of a frame in pixels
     ///     (``viewportSize(fitting:aspect:)`` with the
     ///     ``SphericalFrameViews/frameAspect`` of `views`, or an atlas's own size).
-    ///   - configuration: How to colour the output; nil keeps the colour of the
+    ///   - configuration: How to colour the output:
+    ///     ``SphericalRenderConfiguration/sourceColor`` to keep the colour of the
     ///     source.
     /// - Returns: The asset to read, which is not `asset`, and the composition for
     ///   it.
-    /// - Throws: As ``SphericalComposition/videoComposition(for:layout:liveView:equirectangular:viewportTangentScale:atlas:previewFrames:supersamples:exportTimeRange:renderSize:configuration:)``.
+    /// - Throws: As ``SphericalComposition/videoComposition(for:rendering:through:exportTimeRange:renderSize:configuring:)``.
     public static func stitch(
         from asset: AVAsset,
         spec: SphericalFrameSpec,
         context: SphericalStillContext,
         views: SphericalFrameViews,
         size: CGSize,
-        configuration: SphericalRenderConfiguration.Provider? = nil
+        configuration: SphericalRenderConfiguration.Provider
     ) async throws -> (asset: AVAsset, composition: AVVideoComposition) {
         let playable = try await SphericalComposition.playableAsset(from: asset, layout: spec.layout, audio: .none)
         let liveView = views.liveView()
         liveView.motion = await context.motion(for: spec.layout)
-        let composition = try await SphericalComposition.videoComposition(
-            for: playable,
-            layout: spec.layout,
-            liveView: liveView,
-            viewportTangentScale: views.viewportTangentScale,
-            atlas: views.atlas,
-            supersamples: true,
-            renderSize: size,
-            configuration: configuration
+        let composition = try await SphericalComposition.compose(
+            playable, layout: spec.layout, view: liveView, target: views.target,
+            supersamples: true, renderSize: size, configuration: configuration
         )
         return (playable, composition)
     }
@@ -100,15 +95,16 @@ public nonisolated enum SphericalStillComposition {
     ///   - asset: The asset of the original file.
     ///   - layout: The layout probed from the same file.
     ///   - maximumSize: The box the 16:9 picture has to fit, in pixels.
-    ///   - configuration: How to colour the picture before it becomes SDR; nil keeps
-    ///     the colour of the source.
+    ///   - configuration: How to colour the picture before it becomes SDR:
+    ///     ``SphericalRenderConfiguration/sourceColor`` to keep the colour of the
+    ///     source.
     /// - Throws: ``SphericalCompositionError``, `CancellationError`, and what
     ///   AVFoundation throws when the frame cannot be decoded.
     public static func frontThumbnail(
         from asset: AVAsset,
         layout: SphericalLayout,
         maximumSize: CGSize,
-        configuration: SphericalRenderConfiguration.Provider? = nil
+        configuration: SphericalRenderConfiguration.Provider
     ) async throws -> CGImage {
         let size = viewportSize(fitting: maximumSize)
         let stitch = try await stitch(

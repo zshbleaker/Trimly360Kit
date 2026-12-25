@@ -40,7 +40,7 @@ final class SphericalPlayer: SphericalViewingPlayer {
         let playable = try await SphericalComposition.playableAsset(from: asset, layout: layout)
         let composition = try await SphericalComposition.videoComposition(
             for: playable, layout: layout, liveView: liveView, previewFrames: frames,
-            renderSize: SphericalComposition.previewRenderSize
+            renderSize: SphericalComposition.previewRenderSize, configuration: SphericalRenderConfiguration.sourceColor
         )
         self.composition = composition
         duration = try await playable.load(.duration).seconds

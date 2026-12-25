@@ -64,7 +64,8 @@ final class Inspector {
         self.player = player
 
         let thumbnail = try await SphericalStillComposition.frontThumbnail(
-            from: asset, layout: layout, maximumSize: CGSize(width: 512, height: 288)
+            from: asset, layout: layout, maximumSize: CGSize(width: 512, height: 288),
+            configuration: SphericalRenderConfiguration.sourceColor
         )
         try Task.checkCancellation()
         self.thumbnail = thumbnail

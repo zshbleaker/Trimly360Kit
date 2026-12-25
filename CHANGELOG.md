@@ -16,11 +16,24 @@ What the same file gives now:
 - `SphericalProbe.VideoTrack` is now `SphericalVideoTrack`, with the same members
   and the same encoded form: rename it where you write it.
 - `SphericalProbe` is no longer public. The track type was all a caller could use of it.
+- `SphericalComposition.videoComposition(for:layout:liveView:…)` is for playing only:
+  `videoComposition(for:layout:liveView:previewFrames:renderSize:configuration:)`.
+  `equirectangular`, `viewportTangentScale`, `supersamples` and `exportTimeRange` are
+  gone from it: describe what you write with a `SphericalRenderSpec` and call
+  `videoComposition(for:rendering:through:exportTimeRange:renderSize:configuring:)`,
+  which always supersamples. `atlas` is gone too: use
+  `SphericalStillComposition.stitch` with `SphericalFrameViews.atlas`.
+- `configuration` is required, there and in `SphericalStillComposition.stitch` and
+  `frontThumbnail`. Where you left it out or passed nil, pass
+  `SphericalRenderConfiguration.sourceColor`.
 - `SphericalPreviewSource.liveView` is `any SphericalViewSource`. Keep the
   `LiveSphericalView` you made if you change it.
 
 ### Added
 
+- `SphericalPreviewFrames.halvesLargeFisheyes`: whether the composition stitches large
+  fisheye frames from halves of them while it draws the preview. tvOS always did, and
+  it is the default there alone; now any slow device can.
 - `SphericalViewSource`: a view and what steadies it, for each time. It is all that a
   composition and a preview ask of a view, so a type of your own can say where the
   picture looks. `LiveSphericalView` conforms, and is still the one that records a drag.

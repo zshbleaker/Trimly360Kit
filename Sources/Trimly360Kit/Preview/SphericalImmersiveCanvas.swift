@@ -3,7 +3,7 @@
 //  Trimly360Kit
 //
 //  The equirectangular picture an immersed viewer stands in: how many pixels
-//  it is worth drawing, and the sphere it is shown on.
+//  it is worth drawing.
 //
 //  The whole sphere is drawn once per video frame, not per display refresh,
 //  so its cost is against the source's frame interval. It opens at the
@@ -21,11 +21,6 @@
 import Foundation
 
 nonisolated struct SphericalImmersiveCanvas: Hashable, Sendable {
-    struct Size: Hashable, Sendable {
-        let width: Int
-        let height: Int
-    }
-
     private static let widths = [5760, 4608, 3840, 3072, 2560, 2048]
     private static let unknownWidth = 3840
     /// The widest sphere the compositor stitches ahead of the display.
@@ -38,7 +33,7 @@ nonisolated struct SphericalImmersiveCanvas: Hashable, Sendable {
     private var width: Int
     private var slow = 0
 
-    var size: Size { Size(width: width, height: width / 2) }
+    var size: RenderSize { RenderSize(width: width, height: width / 2) }
 
     /// `sourcePixelsPerRadian` at the source's densest
     /// (`SphericalKernelParameters.sourcePixelsPerRadian`).
@@ -56,14 +51,14 @@ nonisolated struct SphericalImmersiveCanvas: Hashable, Sendable {
     /// needs no room of its own.
     static func composed(
         sourcePixelsPerRadian: Double, bytesPerPixel: Int, frameInterval: Double?, memoryCeiling: Int
-    ) -> Size {
+    ) -> RenderSize {
         let largest = min(SphericalImmersiveCanvas(sourcePixelsPerRadian: sourcePixelsPerRadian).width, composedWidth)
         let width = widths.first { width in
             width <= largest && SphericalPreviewBudget.make(
                 frameCost: width * width / 2 * bytesPerPixel, frameInterval: frameInterval, ceiling: memoryCeiling
             ) != nil
         } ?? widths[widths.count - 1]
-        return Size(width: width, height: width / 2)
+        return RenderSize(width: width, height: width / 2)
     }
 
     /// A draw of a playing frame took `seconds`. True when the size changed.
@@ -75,38 +70,5 @@ nonisolated struct SphericalImmersiveCanvas: Hashable, Sendable {
         slow = 0
         width = smaller
         return true
-    }
-}
-
-/// A unit sphere seen from inside, carrying an equirectangular picture whose
-/// middle is straight ahead (−z), for a RealityKit mesh. Texture v runs up,
-/// RealityKit's way.
-public nonisolated struct SphericalImmersiveMesh: Sendable {
-    /// The vertices, on the unit sphere: x right, y up, −z ahead.
-    public private(set) var positions: [SIMD3<Float>] = []
-    /// The texture coordinate of each vertex.
-    public private(set) var textureCoordinates: [SIMD2<Float>] = []
-    /// Three vertices for each triangle, facing inwards.
-    public private(set) var indices: [UInt32] = []
-
-    /// A sphere of `columns` steps of longitude and `rows` of latitude.
-    public init(columns: Int = 192, rows: Int = 96) {
-        let look = SphericalImmersiveLook(facing: .front)
-        for row in 0...rows {
-            let v = Double(row) / Double(rows)
-            for column in 0...columns {
-                let u = Double(column) / Double(columns)
-                positions.append(SIMD3<Float>(look.direction(ofContentAt: (u * 2 - 1) * .pi, latitude: (0.5 - v) * .pi)))
-                textureCoordinates.append(SIMD2(Float(u), Float(1 - v)))
-            }
-        }
-        let stride = UInt32(columns + 1)
-        for row in 0..<UInt32(rows) {
-            for column in 0..<UInt32(columns) {
-                let upperLeft = row * stride + column
-                let lowerLeft = upperLeft + stride
-                indices += [upperLeft, lowerLeft, upperLeft + 1, upperLeft + 1, lowerLeft, lowerLeft + 1]
-            }
-        }
     }
 }

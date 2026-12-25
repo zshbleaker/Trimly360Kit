@@ -65,14 +65,15 @@ struct SphericalDeferredPreviewTests {
         let playable = try await SphericalComposition.playableAsset(from: asset, layout: layout)
         let composition = try await SphericalComposition.videoComposition(
             for: playable, layout: layout, liveView: liveView,
-            previewFrames: frames, renderSize: Self.renderSize
+            previewFrames: frames, renderSize: Self.renderSize,
+            configuration: SphericalRenderConfiguration.sourceColor
         )
         return Stitch(url: url, textures: textures, calibration: calibration, playable: playable, composition: composition)
     }
 
-    private func drawn(_ frame: SphericalPreviewFrames.Frame, view: SphericalView) throws -> [UInt8] {
+    private func drawn(_ frame: SphericalLensFrames, view: SphericalView) throws -> [UInt8] {
         var buffer: CVPixelBuffer?
-        let attributes = SphericalPreviewRenderer.bufferAttributes(
+        let attributes = SphericalFrameRecipe.bufferAttributes(
             width: Int(Self.renderSize.width), height: Int(Self.renderSize.height), deep: frame.recipe.rendersDeep
         )
         CVPixelBufferCreate(
@@ -224,7 +225,7 @@ struct SphericalDeferredPreviewTests {
         var shownTimes: [Double] = []
         var placeholders = 0
         var hits = 0
-        var lastFrame: SphericalPreviewFrames.Frame?
+        var lastFrame: SphericalLensFrames?
         // One play-through yields only as many samples as this loop gets turns,
         // a handful on a loaded machine: play again until there are enough.
         let deadline = ContinuousClock.now + .seconds(60)
@@ -237,7 +238,7 @@ struct SphericalDeferredPreviewTests {
                     if SphericalPreviewFrames.isPlaceholder(buffer) { placeholders += 1 }
                     let rate = Double(player.rate)
                     if let taken = frames.take(at: display.seconds, rate: rate) {
-                        #expect(abs(taken.frame.seconds - display.seconds) <= SphericalFrameQueue<SphericalPreviewFrames.Frame>.matchTolerance)
+                        #expect(abs(taken.frame.seconds - display.seconds) <= SphericalFrameQueue<SphericalLensFrames>.matchTolerance)
                         hits += 1
                         lastFrame = taken.frame
                     } else if frames.isPlaceholder(buffer) {
@@ -443,7 +444,7 @@ private final class ControlledPreviewRenderer: SphericalPreviewRendering {
     private var completion: (@Sendable (SphericalPreviewPicture?) -> Void)?
 
     func present(
-        _ frame: SphericalPreviewFrames.Frame, view: SphericalView, motion: SphericalMotionCorrection?,
+        _ frame: SphericalLensFrames, view: SphericalView, motion: SphericalMotionCorrection?,
         width: Int, height: Int, on renderer: AVSampleBufferVideoRenderer,
         completion: @escaping @Sendable (SphericalPreviewPicture?) -> Void
     ) {
