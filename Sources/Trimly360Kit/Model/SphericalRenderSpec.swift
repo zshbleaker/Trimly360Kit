@@ -45,6 +45,9 @@ public nonisolated struct SphericalAudioTrack: Hashable, Sendable {
 }
 
 /// What an export of a 360° file renders. Equal specs render equal pictures.
+///
+/// ``SphericalComposition/videoComposition(for:rendering:through:exportTimeRange:renderSize:configuring:)``
+/// makes the composition for it.
 public nonisolated struct SphericalRenderSpec: Hashable, Sendable {
     /// The layout of the file.
     public internal(set) var layout: SphericalLayout

@@ -5,8 +5,8 @@
 //  What a stitch has to know about colour, and nothing about how the caller
 //  decided it: the tags of the output, how deep it renders, the Core Image
 //  context it renders with, and an optional step for every frame. A caller that
-//  grades hands its grade in here; without a configuration the library makes one
-//  that keeps the colour of the source.
+//  grades hands its grade in here; `sourceColor` keeps the colour of the source,
+//  and is what a caller gets who says nothing.
 //
 
 import AVFoundation
@@ -106,7 +106,24 @@ public nonisolated struct SphericalRenderBudget: Equatable, Sendable {
 // MARK: - Default
 
 nonisolated extension SphericalRenderConfiguration {
-    /// The configuration without a caller's: the colour, tags and depth of the source.
+    /// Keeps the colour, the tags and the depth of the source, without a step of
+    /// its own: what a composition or a still does that is given no configuration.
+    ///
+    /// Pass it to say so where colour matters, or call it from a provider of your
+    /// own to build on what it gives. Its Core Image contexts are shared by the
+    /// whole process.
+    ///
+    /// ```swift
+    /// let thumbnail = try await SphericalStillComposition.frontThumbnail(
+    ///     from: asset, layout: layout, maximumSize: CGSize(width: 512, height: 288),
+    ///     configuration: SphericalRenderConfiguration.sourceColor
+    /// )
+    /// ```
+    public static let sourceColor: Provider = { timingTrack, budget in
+        ungraded(await .load(from: timingTrack), budget: budget)
+    }
+
+    /// The configuration that keeps `color`.
     static func ungraded(_ color: SphericalSourceColor, budget: SphericalRenderBudget) -> SphericalRenderConfiguration {
         let (output, rendered) = switch color.range {
         // A frame without usable tags is Rec. 709 as CoreMedia decodes it.

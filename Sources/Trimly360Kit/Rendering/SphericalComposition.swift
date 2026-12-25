@@ -11,6 +11,11 @@
 //  `SphericalCompositor`. How the picture is coloured is the caller's to say
 //  (`SphericalRenderConfiguration`); by default it stays the source's.
 //
+//  There are two ways in. One names every part of a render, for players and
+//  readers of all kinds. The other takes the `SphericalRenderSpec` of an export,
+//  so that no caller takes it apart by hand and forgets a part; it has no default
+//  for what an export has to decide. Both build the same composition.
+//
 
 import AVFoundation
 import CoreImage
@@ -48,6 +53,10 @@ public nonisolated enum SphericalCompositionError: Error, CustomStringConvertibl
 ///     for: playable, layout: layout, liveView: view, renderSize: SphericalComposition.previewRenderSize
 /// )
 /// ```
+///
+/// An export, or a still of what an export writes, starts from a
+/// ``SphericalRenderSpec`` instead:
+/// ``videoComposition(for:rendering:through:exportTimeRange:renderSize:configuring:)``.
 ///
 /// Turn the picture by changing `view`; a paused player shows the change once its
 /// frame is composed again. A preview that follows a finger draws the frames
@@ -189,7 +198,8 @@ public nonisolated enum SphericalComposition {
     ///     draws the lens black.
     ///   - renderSize: The size of the output in pixels; made even.
     ///   - makeConfiguration: Asked once, before this returns, how to colour the
-    ///     output. Without it the picture keeps the colour of the source.
+    ///     output. Without it the picture keeps the colour of the source
+    ///     (``SphericalRenderConfiguration/sourceColor``).
     /// - Throws: ``SphericalCompositionError``, what `makeConfiguration` throws, and
     ///   what AVFoundation throws when it cannot load the tracks. A frame that
     ///   cannot be rendered later fails the player item or the reader with a
@@ -207,6 +217,82 @@ public nonisolated enum SphericalComposition {
         renderSize: CGSize,
         configuration makeConfiguration: SphericalRenderConfiguration.Provider? = nil
     ) async throws -> AVVideoComposition {
+        let provider = makeConfiguration ?? SphericalRenderConfiguration.sourceColor
+        return try await compose(
+            playable, layout: layout, liveView: liveView, equirectangular: equirectangular,
+            viewportTangentScale: viewportTangentScale, atlas: atlas, previewFrames: previewFrames,
+            supersamples: supersamples, exportTimeRange: exportTimeRange, renderSize: renderSize,
+            configuring: { (configuration: try await provider($0, $1), context: ()) }
+        ).composition
+    }
+
+    /// The video composition that writes `playable` as `spec` says: its layout,
+    /// its export mode and its stabilization, supersampled. For an export, and for
+    /// a still that has to look like one (``SphericalRenderSpec/forScreenshot``).
+    ///
+    /// <doc:Rendering> shows it.
+    ///
+    /// The composition has a ``LiveSphericalView`` of its own, so nothing turns its
+    /// picture afterwards. It reads no telemetry: do that first if
+    /// ``SphericalRenderSpec/awaitsMotionData`` says so, and set
+    /// ``SphericalRenderSpec/motionData``.
+    ///
+    /// - Parameters:
+    ///   - playable: The asset from ``playableAsset(from:layout:audio:)``.
+    ///   - spec: What is written.
+    ///   - path: The path of the clip that is written. Nil takes the
+    ///     ``SphericalRenderSpec/defaultPath`` of `spec`.
+    ///   - exportTimeRange: The range that is written. Within it a lens without
+    ///     frames for longer than ``maximumSourceFrameGap`` fails the render. Nil,
+    ///     as for a still, draws the lens black.
+    ///   - renderSize: The size of the output in pixels; made even. Nil takes the
+    ///     ``SphericalRenderSpec/renderSize`` of `spec`. Another size should have
+    ///     the same aspect.
+    ///   - makeConfiguration: Asked once, before this returns, how to colour the
+    ///     output. It gets what a ``SphericalRenderConfiguration/Provider`` gets, and
+    ///     answers with the configuration and a value of your own.
+    /// - Returns: The composition, and the value `makeConfiguration` answered with,
+    ///   such as the grade it chose, for a caller that has to know what the frames
+    ///   are.
+    /// - Throws: As ``videoComposition(for:layout:liveView:equirectangular:viewportTangentScale:atlas:previewFrames:supersamples:exportTimeRange:renderSize:configuration:)``.
+    public static func videoComposition<Context: Sendable>(
+        for playable: AVAsset,
+        rendering spec: SphericalRenderSpec,
+        through path: SphericalViewPath? = nil,
+        exportTimeRange: CMTimeRange?,
+        renderSize: CGSize? = nil,
+        configuring makeConfiguration: @Sendable (
+            _ timingTrack: AVAssetTrack, _ budget: SphericalRenderBudget
+        ) async throws -> (configuration: SphericalRenderConfiguration, context: Context)
+    ) async throws -> (composition: AVVideoComposition, context: Context) {
+        try await compose(
+            playable, layout: spec.layout,
+            liveView: LiveSphericalView(spec.path(forClipPath: path), motion: spec.motion),
+            equirectangular: spec.writesProjection,
+            viewportTangentScale: spec.exportMode.viewportTangentScale,
+            supersamples: true,
+            exportTimeRange: exportTimeRange,
+            renderSize: renderSize ?? CGSize(width: spec.renderSize.width, height: spec.renderSize.height),
+            configuring: makeConfiguration
+        )
+    }
+
+    /// Both ways in end here.
+    private static func compose<Context: Sendable>(
+        _ playable: AVAsset,
+        layout: SphericalLayout,
+        liveView: LiveSphericalView,
+        equirectangular: Bool,
+        viewportTangentScale: Double,
+        atlas: SphericalViewAtlas? = nil,
+        previewFrames: SphericalPreviewFrames? = nil,
+        supersamples: Bool,
+        exportTimeRange: CMTimeRange?,
+        renderSize: CGSize,
+        configuring makeConfiguration: @Sendable (
+            AVAssetTrack, SphericalRenderBudget
+        ) async throws -> (configuration: SphericalRenderConfiguration, context: Context)
+    ) async throws -> (composition: AVVideoComposition, context: Context) {
         guard SphericalKernel.isAvailable else { throw SphericalCompositionError.kernelUnavailable }
         let videoTracks = try await playable.loadTracks(withMediaType: .video)
         guard let first = videoTracks.first else { throw SphericalCompositionError.noVideoTrack }
@@ -216,11 +302,7 @@ public nonisolated enum SphericalComposition {
             throw SphericalCompositionError.missingTrack(textureIDs[0])
         }
         let budget = SphericalRenderBudget(lensTextureSizes: try await lensTextureSizes(of: videoTracks, ids: textureIDs))
-        let configuration = if let makeConfiguration {
-            try await makeConfiguration(timingTrack, budget)
-        } else {
-            SphericalRenderConfiguration.ungraded(await .load(from: timingTrack), budget: budget)
-        }
+        let (configuration, context) = try await makeConfiguration(timingTrack, budget)
         let frameDuration = await SphericalFrameTiming.frameDuration(of: timingTrack) ?? CMTime(value: 1, timescale: 30)
         let duration = try await playable.load(.duration)
 
@@ -248,7 +330,7 @@ public nonisolated enum SphericalComposition {
             config.colorTransferFunction = properties[AVVideoTransferFunctionKey]
             config.colorYCbCrMatrix = properties[AVVideoYCbCrMatrixKey]
         }
-        return AVVideoComposition(configuration: config)
+        return (AVVideoComposition(configuration: config), context)
     }
 
     /// The pixel size of each distinct lens texture `ids` names: what one
