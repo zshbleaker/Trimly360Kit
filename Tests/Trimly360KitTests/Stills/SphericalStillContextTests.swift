@@ -18,12 +18,33 @@ struct SphericalStillContextTests {
     @Test("a portrait viewport follows its view and square analysis reaches 50 degrees either side")
     func analysisAndViewport() {
         let portrait = SphericalFrameViews.viewport(.back, aspect: .portrait9x16)
-        #expect(portrait.liveView().view(at: 0) == .back)
+        #expect(portrait.source().view(at: 0) == .back)
         for view in SphericalView.analysisDirections {
             let square = SphericalFrameViews.square(view)
             #expect(square.frameAspect == 1)
             #expect(abs(atan(view.projection.halfWidth * square.viewportTangentScale) * 180 / .pi - 50) < 1e-9)
         }
+    }
+
+    @Test("a timeline looks the same once its clips are known by their place")
+    func numberedTimeline() {
+        var timeline = SphericalViewTimeline(
+            entries: [
+                .init(id: "b", start: 3, end: 6, path: .init(.left)), .init(id: "a", start: 0, end: 4, path: .init(.right)),
+                .init(id: "still", start: 8, end: 8, path: nil),
+            ],
+            defaultPath: .init(.up), selectedID: "b"
+        )
+        timeline.endHoldTolerance = 0.1
+        let source = SphericalFrameViews.timeline(timeline).source()
+        for time in [0, 2, 3.5, 4.5, 6.05, 7, 8, 9] {
+            #expect(source.view(at: time) == timeline.resolve(at: time), "at \(time)")
+        }
+        #expect(source.view(at: 3.5) == .left, "the selected clip wins")
+        #expect(timeline.numbered.numbered == timeline.numbered)
+        var other = timeline
+        other.endHoldTolerance = nil
+        #expect(SphericalFrameViews.timeline(other) != .timeline(timeline))
     }
 
     private static let tracks = [

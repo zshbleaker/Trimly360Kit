@@ -29,11 +29,16 @@ The composition asks its ``LiveSphericalView`` for the view of every frame:
 
 ```swift
 /// Turns the picture of a composition that reads `view`, and keeps it so.
-func look(_ view: LiveSphericalView, to direction: SphericalView, at seconds: Double) {
+func look(_ view: LiveSphericalView<Never>, to direction: SphericalView, at seconds: Double) {
     view.draft = .point(direction, on: view.editTarget(at: seconds), at: seconds)
     view.commitDraft()
 }
 ```
+
+`Never` stands for the ids of clips, which this video does not have. Where parts of a
+video look their own way, `ClipID` is your identifier of such a part: make a
+`LiveSphericalView<Clip.ID>()` and set its ``LiveSphericalView/timeline``. Every edit and
+recording comes back with the same ids.
 
 Any other ``SphericalViewSource`` will do as well, for a view that comes from
 somewhere else:
@@ -64,7 +69,7 @@ tvOS.
 /// long as the player, and use the same two for every item.
 @MainActor
 func previewItem(
-    asset: AVAsset, layout: SphericalLayout, frames: SphericalPreviewFrames, liveView: LiveSphericalView
+    asset: AVAsset, layout: SphericalLayout, frames: SphericalPreviewFrames, liveView: any SphericalViewSource
 ) async throws -> (item: AVPlayerItem, composition: AVVideoComposition) {
     let playable = try await SphericalComposition.playableAsset(from: asset, layout: layout)
     let composition = try await SphericalComposition.videoComposition(
@@ -124,6 +129,8 @@ what becomes of a drag:
 | only turns the picture | ``SphericalViewingPlayer`` | the player, the live view, the frames and the composition, as properties |
 | is stored, as one view for a time | ``SphericalNonRecordingLookPlayer`` | how a drag is shown and ends |
 | made while playing is recorded as a motion of the view | ``SphericalLookPlayer`` | the recording as well |
+
+The compiler takes the player's `ClipID` from the members you write.
 
 The first is all that a viewer or a file preview needs. `previewItem` is the function
 from above:

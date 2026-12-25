@@ -39,15 +39,19 @@ import Foundation
 /// let recording = liveView.finishRecording(committing: true)
 /// ```
 ///
+/// `ClipID` is your own identifier of a clip. A player whose videos are not cut has none,
+/// and writes none: `LiveSphericalView()` is one without clips. A player with clips names
+/// the type, `LiveSphericalView<Clip.ID>()`.
+///
 /// All members may be used from any thread.
 //
 // Safety: every mutable field (`committed`, `pending`, the recording buffers,
 // `effective`, `motionCorrection` and the counters) is read and written only
 // through `locked { }`, i.e. while the one `lock` is held — the compositor
 // thread and the main actor share this box under it; nothing else is stored.
-public nonisolated final class LiveSphericalView: SphericalShownViewRecorder, @unchecked Sendable {
+public nonisolated final class LiveSphericalView<ClipID: Hashable & Sendable>: SphericalShownViewRecorder, @unchecked Sendable {
     /// The timeline of clips the view is read from.
-    public typealias Timeline = SphericalViewTimeline<UUID>
+    public typealias Timeline = SphericalViewTimeline<ClipID>
 
     /// A drag that has not been committed: what kind, and the view.
     public nonisolated struct Draft: Hashable, Sendable {
@@ -124,14 +128,18 @@ public nonisolated final class LiveSphericalView: SphericalShownViewRecorder, @u
     /// no longer the one in the box.
     private var recordingSerial = 0
 
-    /// Shows one view at every time, without clips.
+    /// Shows one view at every time, until it has a ``timeline`` with clips.
     public convenience init(_ view: SphericalView = SphericalView(), motion: SphericalMotionCorrection? = nil) {
         self.init(SphericalViewPath(view), motion: motion)
     }
 
-    /// Shows a path, without clips: its view at each time, steadied by `motion`.
-    public init(_ path: SphericalViewPath, motion: SphericalMotionCorrection? = nil) {
-        let timeline = Timeline(entries: [], defaultPath: path)
+    /// Shows a path, its view at each time, steadied by `motion`, until it has a
+    /// ``timeline`` with clips.
+    public convenience init(_ path: SphericalViewPath, motion: SphericalMotionCorrection? = nil) {
+        self.init(timeline: Timeline(entries: [], defaultPath: path), motion: motion)
+    }
+
+    init(timeline: Timeline, motion: SphericalMotionCorrection? = nil) {
         committed = timeline
         effective = timeline
         motionCorrection = motion
@@ -373,5 +381,19 @@ public nonisolated final class LiveSphericalView: SphericalShownViewRecorder, @u
         lock.lock()
         defer { lock.unlock() }
         return body()
+    }
+}
+
+// What `LiveSphericalView(…)` means where nothing says which ids clips have: none.
+nonisolated extension LiveSphericalView where ClipID == Never {
+    /// Shows one view at every time, for a player without clips.
+    public convenience init(_ view: SphericalView = SphericalView(), motion: SphericalMotionCorrection? = nil) {
+        self.init(SphericalViewPath(view), motion: motion)
+    }
+
+    /// Shows a path, its view at each time, steadied by `motion`, for a player without
+    /// clips.
+    public convenience init(_ path: SphericalViewPath, motion: SphericalMotionCorrection? = nil) {
+        self.init(timeline: Timeline(entries: [], defaultPath: path), motion: motion)
     }
 }

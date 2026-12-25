@@ -19,7 +19,7 @@ import Trimly360Kit
 private final class Preview: SphericalNonRecordingLookPlayer {
     let player = AVPlayer()
     let frames = SphericalPreviewFrames()
-    let liveView = LiveSphericalView()
+    let liveView = LiveSphericalView<Int>()
     let presenter = SphericalPreviewPresenter()
 
     func show(_ asset: AVAsset, layout: SphericalLayout) async throws {
@@ -38,9 +38,9 @@ private final class Preview: SphericalNonRecordingLookPlayer {
     // A player that never records: no recording members.
     var sphericalLookTime: Double { player.currentItem == nil ? 0 : player.currentTime().seconds }
     func sphericalView(at seconds: Double) -> SphericalView { liveView.view(at: seconds) }
-    func sphericalEditTarget(at seconds: Double) -> SphericalViewTimeline<UUID>.Target { liveView.editTarget(at: seconds) }
-    func sphericalPath(for target: SphericalViewTimeline<UUID>.Target) -> SphericalViewPath { liveView.timeline.path(for: target) }
-    func updateSphericalViewDraft(_ view: SphericalView, for target: SphericalViewTimeline<UUID>.Target, at seconds: Double) {
+    func sphericalEditTarget(at seconds: Double) -> SphericalViewTimeline<Int>.Target { liveView.editTarget(at: seconds) }
+    func sphericalPath(for target: SphericalViewTimeline<Int>.Target) -> SphericalViewPath { liveView.timeline.path(for: target) }
+    func updateSphericalViewDraft(_ view: SphericalView, for target: SphericalViewTimeline<Int>.Target, at seconds: Double) {
         liveView.draft = .point(view, on: target, at: seconds)
         if frames.isPresenting { frames.noteViewChanged() }
     }
@@ -54,19 +54,19 @@ private final class Preview: SphericalNonRecordingLookPlayer {
 /// `SphericalLookPlayer` describes it.
 @MainActor
 private final class Recorder: SphericalLookPlayer {
-    let liveView = LiveSphericalView()
+    let liveView = LiveSphericalView<Int>()
     var seconds = 0.0
-    var commit: ((SphericalPathChanges) -> Bool)?
+    var commit: ((SphericalPathChanges<Int>) -> Bool)?
 
     var sphericalLookTime: Double { seconds }
     var sphericalLookRecords: Bool { true }
     var isRecordingSphericalView: Bool { liveView.isRecording }
     func sphericalView(at seconds: Double) -> SphericalView { liveView.view(at: seconds) }
-    func sphericalEditTarget(at seconds: Double) -> SphericalViewTimeline<UUID>.Target { liveView.editTarget(at: seconds) }
-    func sphericalPath(for target: SphericalViewTimeline<UUID>.Target) -> SphericalViewPath { liveView.timeline.path(for: target) }
-    func updateSphericalViewDraft(_ view: SphericalView, for target: SphericalViewTimeline<UUID>.Target, at seconds: Double) {}
+    func sphericalEditTarget(at seconds: Double) -> SphericalViewTimeline<Int>.Target { liveView.editTarget(at: seconds) }
+    func sphericalPath(for target: SphericalViewTimeline<Int>.Target) -> SphericalViewPath { liveView.timeline.path(for: target) }
+    func updateSphericalViewDraft(_ view: SphericalView, for target: SphericalViewTimeline<Int>.Target, at seconds: Double) {}
     func endSphericalViewDraft(committing: Bool) {}
-    func beginSphericalRecording(_ view: SphericalView, commit: @escaping (SphericalPathChanges) -> Bool) {
+    func beginSphericalRecording(_ view: SphericalView, commit: @escaping (SphericalPathChanges<Int>) -> Bool) {
         self.commit = commit
         updateSphericalRecording(view)
     }
@@ -87,9 +87,9 @@ private final class Contradiction: SphericalNonRecordingLookPlayer {
     var sphericalLookTime: Double { 0 }
     var sphericalLookRecords: Bool { true }
     func sphericalView(at seconds: Double) -> SphericalView { .front }
-    func sphericalEditTarget(at seconds: Double) -> SphericalViewTimeline<UUID>.Target { .fileDefault }
-    func sphericalPath(for target: SphericalViewTimeline<UUID>.Target) -> SphericalViewPath { .init(.front) }
-    func updateSphericalViewDraft(_ view: SphericalView, for target: SphericalViewTimeline<UUID>.Target, at seconds: Double) {}
+    func sphericalEditTarget(at seconds: Double) -> SphericalViewTimeline<Int>.Target { .fileDefault }
+    func sphericalPath(for target: SphericalViewTimeline<Int>.Target) -> SphericalViewPath { .init(.front) }
+    func updateSphericalViewDraft(_ view: SphericalView, for target: SphericalViewTimeline<Int>.Target, at seconds: Double) {}
     func endSphericalViewDraft(committing: Bool) {}
 }
 
@@ -141,6 +141,8 @@ struct InteractionAPITests {
             commitRecording: { _ in false },
             reset: {}
         )
+        let anyPlayer: any SphericalLookPlayer<Int> = preview
+        _ = SphericalLookContext(player: anyPlayer, commit: { $2 == .clip(1) }, commitRecording: { $0.isEmpty }, reset: {})
         session.pointerMoved(dx: 0, dy: 0, viewportWidth: 1000, in: context)
         session.pointerMoved(dx: 100, dy: 0, viewportWidth: 1000, in: context)
         #expect(session.liveView != nil && session.liveView == preview.liveView.view(at: 0))
@@ -160,7 +162,7 @@ struct InteractionAPITests {
     @Test(arguments: [true, false])
     func aDragWhilePlayingIsRecorded(accepted: Bool) throws {
         let recorder = Recorder()
-        var kept: [SphericalPathChanges] = []
+        var kept: [SphericalPathChanges<Int>] = []
         let context = SphericalLookContext(
             player: recorder,
             commit: { _, _, _ in Issue.record("playing never point-edits"); return false },

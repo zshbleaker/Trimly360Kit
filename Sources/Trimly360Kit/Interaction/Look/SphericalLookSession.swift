@@ -17,127 +17,6 @@
 import Foundation
 import Observation
 
-/// The paths a recording wrote, by target
-/// (``SphericalViewTimeline/changedPaths(since:)``).
-public typealias SphericalPathChanges = [SphericalViewTimeline<UUID>.Target: SphericalViewPath]
-
-/// The player a look gesture turns the picture of. The caller implements it over its
-/// own player and the ``LiveSphericalView`` its composition reads.
-///
-/// A player that never records conforms to ``SphericalNonRecordingLookPlayer`` instead,
-/// and writes only the other members. One that only shows a video, and stores nothing,
-/// conforms to ``SphericalViewingPlayer`` and writes none of them.
-///
-/// ## Recording
-///
-/// A player that records keeps the drag in its ``LiveSphericalView``:
-///
-/// - ``beginSphericalRecording(_:commit:)`` and ``updateSphericalRecording(_:)`` set
-///   ``LiveSphericalView/draft`` to `.recording(view)`. The preview presenter records
-///   each frame it draws. While it draws none (``SphericalPreviewFrames/isPresenting``
-///   is false, or there is no preview), call ``LiveSphericalView/recordShown(_:at:)``
-///   with the player's time.
-/// - ``isRecordingSphericalView`` is ``LiveSphericalView/isRecording``.
-/// - ``endSphericalRecording(committing:)`` calls
-///   ``LiveSphericalView/finishRecording(committing:_:)``. When committing, give
-///   `recording.after.changedPaths(since: recording.before)` to `commit`, unless it is
-///   empty; if `commit` answers false, set ``LiveSphericalView/timeline`` back to
-///   `recording.before`.
-/// - The player also ends a recording itself, committing, when playback stops or jumps.
-@MainActor
-public protocol SphericalLookPlayer: AnyObject {
-    /// The time on screen now, in seconds on the clock of the source video. It has to
-    /// be a number: an `AVPlayer` without an item has no time.
-    var sphericalLookTime: Double { get }
-    /// Whether a look gesture now records (playing) or point-edits (paused).
-    var sphericalLookRecords: Bool { get }
-    /// Whether a recording begun with ``beginSphericalRecording(_:commit:)`` is still
-    /// running. The player may end it by itself, at a seek for example.
-    var isRecordingSphericalView: Bool { get }
-    /// The view shown at `seconds`, the draft included.
-    func sphericalView(at seconds: Double) -> SphericalView
-    /// What a drag that starts at `seconds` edits.
-    func sphericalEditTarget(at seconds: Double) -> SphericalViewTimeline<UUID>.Target
-    /// The path `target` holds in the committed timeline.
-    func sphericalPath(for target: SphericalViewTimeline<UUID>.Target) -> SphericalViewPath
-    /// A paused drag moved: show `view` on `target` at `seconds`, uncommitted, as the
-    /// ``LiveSphericalView/draft`` `.point(view, on: target, at: seconds)` does.
-    func updateSphericalViewDraft(_ view: SphericalView, for target: SphericalViewTimeline<UUID>.Target, at seconds: Double)
-    /// The paused drag ended: keep the view (it was committed;
-    /// ``LiveSphericalView/commitDraft()``) or put the old one back (a nil draft).
-    func endSphericalViewDraft(committing: Bool)
-    /// A drag began while playing: show `view` at every time and record the frames
-    /// shown. Call `commit` with the paths that changed when the recording ends; it
-    /// answers whether they were kept.
-    func beginSphericalRecording(_ view: SphericalView, commit: @escaping (SphericalPathChanges) -> Bool)
-    /// The drag moved: show `view` from now on.
-    func updateSphericalRecording(_ view: SphericalView)
-    /// The drag ended: commit what was recorded, or drop it.
-    func endSphericalRecording(committing: Bool)
-}
-
-/// A ``SphericalLookPlayer`` that never records: a drag while it plays is an edit of
-/// the moment the drag began, as one while paused is.
-///
-/// It implements ``SphericalLookPlayer/sphericalLookRecords`` and the recording members,
-/// so leave them out. A player that records conforms to ``SphericalLookPlayer`` itself,
-/// and the compiler then asks it for every one of them.
-@MainActor
-public protocol SphericalNonRecordingLookPlayer: SphericalLookPlayer {}
-
-private let notRecording = "A SphericalNonRecordingLookPlayer was asked to record. A player that records conforms to SphericalLookPlayer."
-
-extension SphericalNonRecordingLookPlayer {
-    /// False: every drag is a point edit.
-    public var sphericalLookRecords: Bool { false }
-    /// False: there is never a recording.
-    public var isRecordingSphericalView: Bool { false }
-    /// Not called for a player that does not record.
-    public func beginSphericalRecording(_ view: SphericalView, commit: @escaping (SphericalPathChanges) -> Bool) {
-        assertionFailure(notRecording)
-    }
-    /// Not called for a player that does not record.
-    public func updateSphericalRecording(_ view: SphericalView) { assertionFailure(notRecording) }
-    /// Not called for a player that does not record.
-    public func endSphericalRecording(committing: Bool) { assertionFailure(notRecording) }
-}
-
-/// What a look gesture needs from its surroundings.
-@MainActor
-public struct SphericalLookContext {
-    let player: any SphericalLookPlayer
-    /// Commits a paused drag: `target`'s path shows the view at the source
-    /// time. False when the edit was refused.
-    let commit: (SphericalView, Double, SphericalViewTimeline<UUID>.Target) -> Bool
-    /// Commits a recording's paths. False when the edit was refused.
-    let commitRecording: (SphericalPathChanges) -> Bool
-    /// The double tap / double click (`SphericalLookGesture.reset(for:path:)`).
-    let reset: () -> Void
-
-    /// The surroundings of a gesture.
-    ///
-    /// - Parameters:
-    ///   - player: The player whose picture turns.
-    ///   - commit: Stores a drag made while paused: the path of the target shows the
-    ///     view at the time in seconds. Answers false when the edit was refused; the
-    ///     picture then goes back.
-    ///   - commitRecording: Stores the paths a drag made while playing changed.
-    ///     Answers false when the edit was refused.
-    ///   - reset: Called for a double tap, to put the view back: a clip's to the
-    ///     video's, the video's to the front.
-    public init(
-        player: any SphericalLookPlayer,
-        commit: @escaping (SphericalView, Double, SphericalViewTimeline<UUID>.Target) -> Bool,
-        commitRecording: @escaping (SphericalPathChanges) -> Bool,
-        reset: @escaping () -> Void
-    ) {
-        self.player = player
-        self.commit = commit
-        self.commitRecording = commitRecording
-        self.reset = reset
-    }
-}
-
 /// The look gesture that is running on a 360° picture.
 ///
 /// ``SwiftUICore/View/sphericalLookGestures(enabled:session:context:cropWidth:onHoldChanged:)``
@@ -150,7 +29,7 @@ public final class SphericalLookSession {
     /// A session without a gesture.
     public init() {}
 
-    typealias Gesture = SphericalLookGesture<UUID>
+    typealias Gesture = SphericalLookGesture<SphericalAnyClipID>
 
     enum Input: Hashable { case drag, pinch, wheel, pointerZoom }
 
@@ -284,13 +163,13 @@ public final class SphericalLookSession {
     /// The double tap / double click. A target whose path has a recorded
     /// motion does not respond.
     func reset(in context: SphericalLookContext) {
-        let player = context.player
-        let target = player.sphericalEditTarget(at: player.sphericalLookTime)
-        guard Gesture.reset(for: target, path: player.sphericalPath(for: target)) != nil else {
+        let host = context.host
+        let target = host.editTarget(at: host.player.sphericalLookTime)
+        guard Gesture.reset(for: target, path: host.path(for: target)) != nil else {
             ignoredResetCount += 1
             return
         }
-        context.reset()
+        host.reset()
     }
 
     // MARK: - Private
@@ -315,7 +194,7 @@ public final class SphericalLookSession {
         if gesture == nil {
             let player = context.player
             let time = player.sphericalLookTime
-            let target = player.sphericalEditTarget(at: time)
+            let target = context.host.editTarget(at: time)
             gesture = Gesture(target: target, start: player.sphericalView(at: time), viewportWidth: viewportWidth)
             mode = player.sphericalLookRecords ? .recording(started: false) : .point(at: time)
             announcedClipEdit = false
@@ -338,10 +217,10 @@ public final class SphericalLookSession {
         switch mode {
         case let .point(time):
             announceClipEdit(gesture.target)
-            player.updateSphericalViewDraft(gesture.current, for: gesture.target, at: time)
+            context.host.updateDraft(gesture.current, for: gesture.target, at: time)
         case .recording(started: false):
-            announceClipEdit(player.sphericalEditTarget(at: player.sphericalLookTime))
-            player.beginSphericalRecording(gesture.current, commit: context.commitRecording)
+            announceClipEdit(context.host.editTarget(at: player.sphericalLookTime))
+            context.host.beginRecording(gesture.current)
             mode = .recording(started: true)
         case .recording(started: true):
             player.updateSphericalRecording(gesture.current)
@@ -356,7 +235,7 @@ public final class SphericalLookSession {
         finish(gesture, committing: true, in: context)
         let player = context.player
         let time = player.sphericalLookTime
-        let target = player.sphericalEditTarget(at: time)
+        let target = context.host.editTarget(at: time)
         gesture.rebase(target: target, start: player.sphericalView(at: time))
         self.gesture = gesture
         mode = player.sphericalLookRecords ? .recording(started: false) : .point(at: time)
@@ -364,7 +243,7 @@ public final class SphericalLookSession {
     }
 
     /// The gesture's first draft goes out toward `target`: a clip's counts once.
-    private func announceClipEdit(_ target: SphericalViewTimeline<UUID>.Target) {
+    private func announceClipEdit(_ target: Gesture.Target) {
         guard !announcedClipEdit, case .clip = target else { return }
         announcedClipEdit = true
         clipEditCount += 1
@@ -375,7 +254,7 @@ public final class SphericalLookSession {
         let player = context.player
         switch mode {
         case let .point(time):
-            let accepted = committing && gesture.hasMoved && context.commit(gesture.current, time, gesture.target)
+            let accepted = committing && gesture.hasMoved && context.host.commit(gesture.current, at: time, to: gesture.target)
             player.endSphericalViewDraft(committing: accepted)
         case .recording(started: true):
             player.endSphericalRecording(committing: committing)

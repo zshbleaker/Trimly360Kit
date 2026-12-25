@@ -118,7 +118,7 @@ With the built-in renderer, give it the correction instead:
 ```swift
 /// Where the camera pointed at `seconds`, and a picture that is held still.
 func steady(
-    _ liveView: LiveSphericalView, layout: SphericalLayout, motion: SphericalMotionData?, at seconds: Double
+    _ liveView: LiveSphericalView<Never>, layout: SphericalLayout, motion: SphericalMotionData?, at seconds: Double
 ) -> simd_quatd? {
     let settings = SphericalStabilization(stabilize: true, horizonLock: true)
     liveView.motion = SphericalMotionCorrection.resolve(settings, layout: layout, data: motion)

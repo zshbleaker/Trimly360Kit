@@ -20,7 +20,7 @@ import Trimly360Kit
 @MainActor
 func previewAndThumbnail(
     asset: AVAsset, layout: SphericalLayout
-) async throws -> (item: AVPlayerItem, view: LiveSphericalView, thumbnail: CGImage) {
+) async throws -> (item: AVPlayerItem, view: LiveSphericalView<Never>, thumbnail: CGImage) {
     let playable = try await SphericalComposition.playableAsset(from: asset, layout: layout)
     let view = LiveSphericalView()
     let composition = try await SphericalComposition.videoComposition(
@@ -189,6 +189,11 @@ struct RenderingFactsAPITests {
         #expect(SphericalFrameViews.fixed(.front).frameAspect == 16.0 / 9)
         #expect(SphericalFrameViews.square(.front).frameAspect == 1)
         #expect(SphericalFrameViews.clip(nil, defaultPath: .init(.up)) == .fixed(.up))
+        // Clips with ids of any type, which the picture does not depend on.
+        func views<ID: Hashable & Sendable>(_ id: ID) -> SphericalFrameViews {
+            .timeline(SphericalViewTimeline(entries: [.init(id: id, start: 0, end: 1, path: .init(.left))], defaultPath: .init(.front)))
+        }
+        #expect(views("a") == views(UUID()) && views(7) == views("b") && views(0).frameAspect == 16.0 / 9)
     }
 
     @Test func howAStillIsLevelled() throws {

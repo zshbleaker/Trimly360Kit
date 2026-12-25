@@ -109,11 +109,14 @@ composition:
 
 ```swift
 /// Turns the picture of a composition that reads `view`, and keeps it so.
-func look(_ view: LiveSphericalView, to direction: SphericalView, at seconds: Double) {
+func look(_ view: LiveSphericalView<Never>, to direction: SphericalView, at seconds: Double) {
     view.draft = .point(direction, on: view.editTarget(at: seconds), at: seconds)
     view.commitDraft()
 }
 ```
+
+`Never` is the id of the clips of this video, which has none. Clips that look their own
+way have ids of your type: a player with them makes a `LiveSphericalView<Clip.ID>()`.
 
 For a drag that follows the finger, add a `SphericalPreviewPresenter` and
 `sphericalLookGestures`, over a player that is a `SphericalViewingPlayer`: see

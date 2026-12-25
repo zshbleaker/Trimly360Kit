@@ -17,7 +17,7 @@ import Trimly360Kit
 // MARK: - The examples
 
 /// Turns the picture of a composition that reads `view`, and keeps it so.
-func look(_ view: LiveSphericalView, to direction: SphericalView, at seconds: Double) {
+func look(_ view: LiveSphericalView<Never>, to direction: SphericalView, at seconds: Double) {
     view.draft = .point(direction, on: view.editTarget(at: seconds), at: seconds)
     view.commitDraft()
 }
@@ -27,7 +27,7 @@ func look(_ view: LiveSphericalView, to direction: SphericalView, at seconds: Do
 /// long as the player, and use the same two for every item.
 @MainActor
 func previewItem(
-    asset: AVAsset, layout: SphericalLayout, frames: SphericalPreviewFrames, liveView: LiveSphericalView
+    asset: AVAsset, layout: SphericalLayout, frames: SphericalPreviewFrames, liveView: any SphericalViewSource
 ) async throws -> (item: AVPlayerItem, composition: AVVideoComposition) {
     let playable = try await SphericalComposition.playableAsset(from: asset, layout: layout)
     let composition = try await SphericalComposition.videoComposition(

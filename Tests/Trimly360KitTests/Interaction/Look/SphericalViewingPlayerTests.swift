@@ -91,7 +91,7 @@ struct SphericalViewingPlayerTests {
         #expect(turned != .front && viewer.changes == [turned] && viewer.liveView.draft == nil)
         session.reset(in: context)
         #expect(viewer.sphericalView(at: 0) == .front && viewer.changes == [turned, .front])
-        #expect(!context.commitRecording([:]))
+        #expect((context.host as? SphericalLookPlayerHost<Viewer>)?.commitRecording([:]) == false)
     }
 
     @Test("a frame the preview has is drawn by the preview, not composed again")

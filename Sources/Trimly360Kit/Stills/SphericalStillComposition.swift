@@ -77,10 +77,9 @@ public nonisolated enum SphericalStillComposition {
         configuration: SphericalRenderConfiguration.Provider
     ) async throws -> (asset: AVAsset, composition: AVVideoComposition) {
         let playable = try await SphericalComposition.playableAsset(from: asset, layout: spec.layout, audio: .none)
-        let liveView = views.liveView()
-        liveView.motion = await context.motion(for: spec.layout)
+        let motion = await context.motion(for: spec.layout)
         let composition = try await SphericalComposition.compose(
-            playable, layout: spec.layout, view: liveView, target: views.target,
+            playable, layout: spec.layout, view: views.source(motion: motion), target: views.target,
             supersamples: true, renderSize: size, configuration: configuration
         )
         return (playable, composition)

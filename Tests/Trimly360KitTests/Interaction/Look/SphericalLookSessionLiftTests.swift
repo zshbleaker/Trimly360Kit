@@ -99,6 +99,38 @@ struct SphericalLookSessionLiftTests {
         #expect(only.1 == 3)
     }
 
+    /// A session is state of a view, and may outlive the player it was used with.
+    @Test("a gesture handed to a player with other ids in the middle edits none of its clips")
+    func otherIDs() {
+        let player = makePlayer()
+        let commits = Box()
+        let look = SphericalLookSession()
+        player.time = 3
+        look.drag(dx: 60, dy: 0, viewportWidth: 400, in: context(player, commits: commits))
+
+        final class Numbered: SphericalNonRecordingLookPlayer {
+            let timeline = SphericalViewTimeline(entries: [.init(id: 1, start: 0, end: 10, path: nil)], defaultPath: .init(.front))
+            var drafts = 0, ended: [Bool] = []
+            var sphericalLookTime: Double { 3 }
+            func sphericalView(at seconds: Double) -> SphericalView { timeline.resolve(at: seconds) }
+            func sphericalEditTarget(at seconds: Double) -> SphericalViewTimeline<Int>.Target { timeline.editTarget(at: seconds) }
+            func sphericalPath(for target: SphericalViewTimeline<Int>.Target) -> SphericalViewPath { timeline.path(for: target) }
+            func updateSphericalViewDraft(_ view: SphericalView, for target: SphericalViewTimeline<Int>.Target, at seconds: Double) { drafts += 1 }
+            func endSphericalViewDraft(committing: Bool) { ended.append(committing) }
+        }
+        let other = Numbered()
+        var stored: [SphericalViewTimeline<Int>.Target] = []
+        let context = SphericalLookContext(
+            player: other, commit: { _, _, target in stored.append(target); return true }, commitRecording: { _ in false }, reset: {}
+        )
+        look.drag(dx: 90, dy: 0, viewportWidth: 400, in: context)
+        look.end(.drag, committing: true, in: context)
+        #expect(other.drafts == 0 && other.ended == [false] && stored.isEmpty && commits.value.isEmpty)
+        look.drag(dx: 90, dy: 0, viewportWidth: 400, in: context)
+        look.end(.drag, committing: true, in: context)
+        #expect(other.drafts == 1 && other.ended == [false, true] && stored == [.clip(1)])
+    }
+
     @Test("the remote's turn and zoom are one look, committed once when it lets go, stopped at the zoom limit")
     func remotePointerTurnsAndZooms() throws {
         let player = makePlayer()
@@ -145,7 +177,7 @@ private final class LiftPlayer: SphericalLookPlayer {
     func sphericalPath(for target: SphericalViewTimeline<UUID>.Target) -> SphericalViewPath { timeline.path(for: target) }
     func updateSphericalViewDraft(_ view: SphericalView, for target: SphericalViewTimeline<UUID>.Target, at seconds: Double) {}
     func endSphericalViewDraft(committing: Bool) { draftsEnded += 1 }
-    func beginSphericalRecording(_ view: SphericalView, commit: @escaping (SphericalPathChanges) -> Bool) {}
+    func beginSphericalRecording(_ view: SphericalView, commit: @escaping (SphericalPathChanges<UUID>) -> Bool) {}
     func updateSphericalRecording(_ view: SphericalView) {}
     func endSphericalRecording(committing: Bool) {}
 }

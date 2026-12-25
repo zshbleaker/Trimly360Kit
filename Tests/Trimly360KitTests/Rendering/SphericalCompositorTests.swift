@@ -95,7 +95,7 @@ struct SphericalCompositorTests {
         let viewA = SphericalView(yawDegrees: 150, pitchDegrees: -20, fovDegrees: 75)
         let viewB = SphericalView(yawDegrees: -70, pitchDegrees: 25, fovDegrees: 100)
         let fileDefault = SphericalView()
-        let box = LiveSphericalView()
+        let box = LiveSphericalView<UUID>()
         box.timeline = SphericalViewTimeline(
             entries: [
                 .init(id: UUID(), start: 0, end: 1.0 / 30, path: .init(viewA)),

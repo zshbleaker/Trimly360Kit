@@ -26,6 +26,19 @@ What the same file gives now:
 - `configuration` is required, there and in `SphericalStillComposition.stitch` and
   `frontThumbnail`. Where you left it out or passed nil, pass
   `SphericalRenderConfiguration.sourceColor`.
+- Clips are known by ids of your own type instead of `UUID`:
+  - `LiveSphericalView` has a type parameter for it. `LiveSphericalView()` is one
+    without clips, a `LiveSphericalView<Never>`; with clips write
+    `LiveSphericalView<UUID>()`, or whatever identifies yours. The same goes for its
+    `Timeline`, `Draft` and `Recording`.
+  - `SphericalPathChanges` is `SphericalPathChanges<ClipID>`.
+  - `SphericalLookPlayer`, `SphericalNonRecordingLookPlayer` and `SphericalViewingPlayer`
+    have an associated type `ClipID`, which the compiler takes from the members you
+    wrote. `SphericalLookContext` and `SphericalLookSession` are written as before; the
+    player given to the context is a concrete type or `any SphericalLookPlayer<ClipID>`.
+  - `SphericalFrameViews.timeline(_:)` takes a timeline with any ids, and does not keep
+    them: the case holds a `SphericalViewTimeline<Int>`, whose ids are the places of the
+    clips. Views that differ only in ids are equal now.
 - `SphericalPreviewSource.liveView` is `any SphericalViewSource`. Keep the
   `LiveSphericalView` you made if you change it.
 

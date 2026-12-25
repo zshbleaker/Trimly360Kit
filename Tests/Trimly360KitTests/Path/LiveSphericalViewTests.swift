@@ -34,7 +34,7 @@ struct LiveSphericalViewTests {
 
     @Test("a single view is the default everywhere")
     func singleView() {
-        let box = LiveSphericalView(SphericalView(yawDegrees: 30))
+        let box = LiveSphericalView<UUID>(SphericalView(yawDegrees: 30))
         #expect(box.view(at: 0) == SphericalView(yawDegrees: 30))
         #expect(box.view(at: 99) == SphericalView(yawDegrees: 30))
         #expect(box.editTarget(at: 5) == .fileDefault)
@@ -42,7 +42,7 @@ struct LiveSphericalViewTests {
 
     @Test("a committed timeline is resolved per composition time")
     func resolvesTheTimeline() {
-        let box = LiveSphericalView()
+        let box = LiveSphericalView<UUID>()
         box.timeline = timeline()
         #expect(box.view(at: 1) == own)
         #expect(box.view(at: 3) == fileDefault)
@@ -54,7 +54,7 @@ struct LiveSphericalViewTests {
 
     @Test("a clip's draft shows in that clip only")
     func clipDraft() {
-        let box = LiveSphericalView()
+        let box = LiveSphericalView<UUID>()
         box.timeline = timeline()
         let dragged = SphericalView(yawDegrees: -60)
         box.draft = .point(dragged, on: .clip(first), at: 1)
@@ -67,7 +67,7 @@ struct LiveSphericalViewTests {
 
     @Test("a default draft shows outside clips and in clips that follow the default")
     func defaultDraft() {
-        let box = LiveSphericalView()
+        let box = LiveSphericalView<UUID>()
         box.timeline = timeline()
         let dragged = SphericalView(yawDegrees: 90)
         box.draft = .point(dragged, on: .fileDefault, at: 1)
@@ -78,7 +78,7 @@ struct LiveSphericalViewTests {
 
     @Test("committing folds the draft into the timeline; cancelling drops it")
     func commitAndCancel() {
-        let box = LiveSphericalView()
+        let box = LiveSphericalView<UUID>()
         box.timeline = timeline()
         let dragged = SphericalView(yawDegrees: -60)
         box.draft = .point(dragged, on: .clip(first), at: 1)
@@ -94,7 +94,7 @@ struct LiveSphericalViewTests {
 
     @Test("a replaced timeline keeps a draft whose clip is still there, drops one whose clip is gone")
     func timelineReplacementAndDraft() {
-        let box = LiveSphericalView()
+        let box = LiveSphericalView<UUID>()
         box.timeline = timeline()
         let dragged = SphericalView(yawDegrees: -60)
         box.draft = .point(dragged, on: .clip(first), at: 1)
@@ -110,7 +110,7 @@ struct LiveSphericalViewTests {
 
     @Test("written values are normalized, so the kernel never sees a wild angle or FOV")
     func normalizes() {
-        let box = LiveSphericalView()
+        let box = LiveSphericalView<UUID>()
         box.draft = .point(SphericalView(yawDegrees: 540, pitchDegrees: 200, fovDegrees: 500), on: .fileDefault, at: 1)
         let view = box.view(at: 0)
         #expect(view.yawDegrees == 180)
@@ -123,8 +123,8 @@ struct LiveSphericalViewTests {
     @Test("a box over a constant path is the box over its view, at every time")
     func constantPathBox() {
         let view = SphericalView(yawDegrees: 30, pitchDegrees: -12, fovDegrees: 70)
-        let byPath = LiveSphericalView(SphericalViewPath(view))
-        let byView = LiveSphericalView(view)
+        let byPath = LiveSphericalView<UUID>(SphericalViewPath(view))
+        let byView = LiveSphericalView<UUID>(view)
         for time in [0.0, 1.5, 99] {
             #expect(byPath.view(at: time) == byView.view(at: time))
         }
@@ -137,7 +137,7 @@ struct LiveSphericalViewTests {
             .init(time: 0, view: SphericalView(yawDegrees: -40), easesToNext: true),
             .init(time: 2, view: SphericalView(yawDegrees: 40), easesToNext: false),
         ]))
-        let box = LiveSphericalView(path)
+        let box = LiveSphericalView<UUID>(path)
         #expect(box.view(at: 0) == SphericalView(yawDegrees: -40))
         #expect(box.view(at: 1) == path.view(at: 1))
         #expect(box.view(at: 5) == SphericalView(yawDegrees: 40))
@@ -160,7 +160,7 @@ struct LiveSphericalViewTests {
 
     @Test("a recording draft shows the finger's view at every time, whatever the target there")
     func recordingShowsEverywhere() {
-        let box = LiveSphericalView()
+        let box = LiveSphericalView<UUID>()
         box.timeline = timeline()
         box.draft = .recording(.right)
         #expect(box.isRecording)
@@ -170,7 +170,7 @@ struct LiveSphericalViewTests {
 
     @Test("what was shown under a recording is folded into the targets it was shown from")
     func recordingFolds() throws {
-        let box = LiveSphericalView()
+        let box = LiveSphericalView<UUID>()
         box.timeline = timeline()
         box.draft = .recording(SphericalView(yawDegrees: 0))
         for index in 0...30 {
@@ -195,7 +195,7 @@ struct LiveSphericalViewTests {
 
     @Test("a dropped recording puts the box back; other drafts record nothing")
     func recordingDropped() throws {
-        let box = LiveSphericalView()
+        let box = LiveSphericalView<UUID>()
         box.timeline = timeline()
         box.draft = .recording(.back)
         box.recordShown(.back, at: 3)
@@ -216,7 +216,7 @@ struct LiveSphericalViewTests {
 
     @Test("a replaced timeline keeps a recording and its samples")
     func recordingSurvivesTimelineReplacement() throws {
-        let box = LiveSphericalView()
+        let box = LiveSphericalView<UUID>()
         box.timeline = timeline()
         box.draft = .recording(.back)
         box.recordShown(.back, at: 4.5)
@@ -229,7 +229,7 @@ struct LiveSphericalViewTests {
     // MARK: - Finishing outside the lock
 
     /// A recording of `count` samples from source time 3 on, in the default's stretch.
-    private func recorded(_ box: LiveSphericalView, count: Int = 30) -> [SphericalViewPath.Sample] {
+    private func recorded(_ box: LiveSphericalView<UUID>, count: Int = 30) -> [SphericalViewPath.Sample] {
         box.timeline = timeline()
         box.draft = .recording(.back)
         let samples = (0..<count).map {
@@ -253,7 +253,7 @@ struct LiveSphericalViewTests {
 
     @Test("a recording is simplified outside the box's lock; frames keep reading the finger's view meanwhile")
     func finishSimplifiesOutsideTheLock() throws {
-        let box = LiveSphericalView()
+        let box = LiveSphericalView<UUID>()
         let samples = recorded(box)
         var readable = false
         var calls = 0
@@ -277,7 +277,7 @@ struct LiveSphericalViewTests {
 
     @Test("a timeline committed while a recording is simplified is kept, the recording applied over it")
     func timelineReplacedDuringFinish() throws {
-        let box = LiveSphericalView()
+        let box = LiveSphericalView<UUID>()
         let samples = recorded(box)
         let replaced = Timeline(entries: [.init(id: first, start: 0, end: 2, path: .init(own))], defaultPath: .init(.left))
         var calls = 0
@@ -294,7 +294,7 @@ struct LiveSphericalViewTests {
 
     @Test("a draft that ended the recording while it was simplified wins: nothing is committed")
     func draftReplacedDuringFinish() {
-        let box = LiveSphericalView()
+        let box = LiveSphericalView<UUID>()
         _ = recorded(box)
         let finished = box.finishRecording(committing: true) { before, recorded in
             #expect(Self.completes { box.draft = .point(.left, on: .fileDefault, at: 3) })
@@ -321,7 +321,7 @@ struct LiveSphericalViewTests {
 
     @Test("a long recording is compacted as it goes, and still lands within the tolerance on every target")
     func longRecordingIsCompacted() throws {
-        let box = LiveSphericalView()
+        let box = LiveSphericalView<UUID>()
         box.timeline = timeline()
         box.draft = .recording(.back)
         // 20 s at 120 Hz from source time 3, through the clip [4, 6) that
@@ -335,7 +335,7 @@ struct LiveSphericalViewTests {
 
         let recording = try #require(box.finishRecording(committing: true))
         #expect(Set(recording.after.changedPaths(since: timeline()).keys) == [.fileDefault, .clip(second)])
-        let bound = Timeline.recordingToleranceDegrees + LiveSphericalView.compactionToleranceDegrees + 0.01
+        let bound = Timeline.recordingToleranceDegrees + LiveSphericalView<UUID>.compactionToleranceDegrees + 0.01
         for sample in samples {
             let error = SphericalViewPath.distanceDegrees(recording.after.resolve(at: sample.time), sample.view)
             #expect(error <= bound, "t=\(sample.time) off by \(error)°")
@@ -345,8 +345,8 @@ struct LiveSphericalViewTests {
 
     @Test("a recording shorter than a batch is folded exactly as recorded")
     func shortRecordingIsUntouched() throws {
-        let box = LiveSphericalView()
-        let samples = recorded(box, count: LiveSphericalView.compactionBatch - 1)
+        let box = LiveSphericalView<UUID>()
+        let samples = recorded(box, count: LiveSphericalView<UUID>.compactionBatch - 1)
         #expect(box.recordedSampleCount == samples.count)
         let recording = try #require(box.finishRecording(committing: true))
         #expect(recording.after == timeline().recording(samples))
@@ -354,7 +354,7 @@ struct LiveSphericalViewTests {
 
     @Test("reads and writes from many threads at once stay consistent")
     func concurrentAccess() async {
-        let box = LiveSphericalView()
+        let box = LiveSphericalView<UUID>()
         box.timeline = timeline()
         await withTaskGroup(of: Void.self) { group in
             for index in 0..<64 {

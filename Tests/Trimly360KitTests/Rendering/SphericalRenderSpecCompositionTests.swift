@@ -29,8 +29,8 @@ struct SphericalRenderSpecCompositionTests {
         let timeRange: CMTimeRange
         let textureTracks: [CMPersistentTrackID]
         let requiredTracks: [CMPersistentTrackID]
-        let timeline: LiveSphericalView.Timeline
-        let draft: LiveSphericalView.Draft?
+        let timeline: LiveSphericalView<Never>.Timeline
+        let draft: LiveSphericalView<Never>.Draft?
         let motion: SphericalMotionCorrection?
         let isWholeSphere: Bool
         let atlas: SphericalViewAtlas?
@@ -58,7 +58,7 @@ struct SphericalRenderSpecCompositionTests {
             timeRange = instruction.timeRange
             textureTracks = instruction.textureTrackIDs
             requiredTracks = instruction.uniqueTrackIDs
-            let view = try #require(instruction.view as? LiveSphericalView)
+            let view = try #require(instruction.view as? LiveSphericalView<Never>)
             timeline = view.timeline
             draft = view.draft
             motion = view.motion

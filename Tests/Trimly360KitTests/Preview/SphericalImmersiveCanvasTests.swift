@@ -2,7 +2,7 @@
 //  SphericalImmersiveCanvasTests.swift
 //  Trimly360KitTests
 //
-//  The size the whole sphere is drawn at, and the mesh it is shown on.
+//  The size the whole sphere is drawn at.
 //
 
 import Foundation

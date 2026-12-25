@@ -62,9 +62,24 @@ struct ViewAPITests {
         #expect(timeline.overlaid(by: look).resolve(at: 1) == .up)
     }
 
+    @Test func clipsAreKnownByTheCallersIds() throws {
+        struct Clip: Identifiable { let id: String }
+        let live = LiveSphericalView<Clip.ID>()
+        live.timeline = SphericalViewTimeline(
+            entries: [.init(id: "intro", start: 0, end: 4, path: .init(.left))], defaultPath: .init(.front)
+        )
+        #expect(live.editTarget(at: 1) == .clip("intro") && live.editTarget(at: 5) == .fileDefault)
+        live.draft = .recording(.right)
+        for frame in 0...30 { live.recordShown(.right, at: 1 + Double(frame) / 30) }
+        let recording = try #require(live.finishRecording(committing: true))
+        let changes: SphericalPathChanges<Clip.ID> = recording.after.changedPaths(since: recording.before)
+        #expect(Array(changes.keys) == [.clip("intro")])
+    }
+
     @Test func aDragWhilePausedAndWhilePlaying() throws {
         let live = LiveSphericalView()
         #expect(live.view(at: 0) == .front && live.motion == nil && live.draft == nil)
+        #expect(type(of: live) == LiveSphericalView<Never>.self, "no clips, and no id type written")
         live.draft = .point(.left, on: live.editTarget(at: 1), at: 1)
         #expect(live.view(at: 1) == .left && !live.isRecording && live.draft?.isRecording == false)
         live.commitDraft()

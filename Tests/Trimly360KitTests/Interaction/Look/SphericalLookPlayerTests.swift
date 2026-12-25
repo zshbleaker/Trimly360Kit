@@ -81,7 +81,7 @@ struct SphericalLookPlayerTests {
         let session = SphericalLookSession()
         // Outside clips even a moving path resets; only a clip's recorded motion
         // is protected.
-        let clipBox = LiveSphericalView()
+        let clipBox = LiveSphericalView<UUID>()
         clipBox.timeline = SphericalViewTimeline(entries: [.init(id: UUID(), start: 0, end: 10, path: moving)], defaultPath: .init(.front))
         let motion = PreviewLookPlayer(box: clipBox)
         session.reset(in: context(for: motion))
@@ -101,9 +101,9 @@ private final class PreviewLookPlayer: SphericalLookPlayer {
     var time = 0.0
     var drafts: [(view: SphericalView, target: SphericalViewTimeline<UUID>.Target, time: Double)] = []
     var endedDrafts: [Bool] = []
-    let box: LiveSphericalView
+    let box: LiveSphericalView<UUID>
 
-    init(box: LiveSphericalView = LiveSphericalView()) { self.box = box }
+    init(box: LiveSphericalView<UUID> = LiveSphericalView()) { self.box = box }
 
     var sphericalLookTime: Double { time }
     var sphericalLookRecords: Bool { false }
@@ -115,7 +115,7 @@ private final class PreviewLookPlayer: SphericalLookPlayer {
         drafts.append((view, target, seconds))
     }
     func endSphericalViewDraft(committing: Bool) { endedDrafts.append(committing) }
-    func beginSphericalRecording(_ view: SphericalView, commit: @escaping (SphericalPathChanges) -> Bool) {
+    func beginSphericalRecording(_ view: SphericalView, commit: @escaping (SphericalPathChanges<UUID>) -> Bool) {
         Issue.record("a preview never records")
     }
     func updateSphericalRecording(_ view: SphericalView) {}

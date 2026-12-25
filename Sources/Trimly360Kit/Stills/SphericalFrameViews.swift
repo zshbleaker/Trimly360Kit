@@ -20,8 +20,10 @@ public nonisolated enum SphericalFrameViews: Hashable, Sendable {
     case viewport(SphericalView, aspect: ReframedAspect)
     /// A path, read at each frame's time on the source's clock, in a 16:9 frame.
     case path(SphericalViewPath)
-    /// The view of whichever clip owns each frame's time, in a 16:9 frame.
-    case timeline(SphericalViewTimeline<UUID>)
+    /// The view of whichever clip owns each frame's time, in a 16:9 frame. The clips
+    /// are known by their place in the timeline: a timeline with ids of your own goes
+    /// through the function of the same name.
+    case timeline(SphericalViewTimeline<Int>)
     /// One view in a square frame at its own horizontal field of view, for
     /// recognising what is in it (``SphericalView/analysisDirections``). A 16:9
     /// frame of a 100° view reaches ±34° up and down at its centre and ±23° at
@@ -60,26 +62,46 @@ public nonisolated enum SphericalFrameViews: Hashable, Sendable {
         return nil
     }
 
+    /// The view of whichever clip owns each frame's time, in a 16:9 frame, for clips
+    /// with any kind of id.
+    ///
+    /// The ids do not matter to a picture and are not kept, so timelines that differ in
+    /// nothing else give equal views.
+    public static func timeline<ID>(_ timeline: SphericalViewTimeline<ID>) -> Self {
+        .timeline(timeline.numbered)
+    }
+
     /// The views of a clip: its own path, or the file's when it has none.
     public static func clip(_ clipPath: SphericalViewPath?, defaultPath: SphericalViewPath) -> Self {
         let path = clipPath ?? defaultPath
         return path.isConstant ? .fixed(path.view(at: 0)) : .path(path)
     }
 
-    func liveView() -> LiveSphericalView {
+    func source(motion: SphericalMotionCorrection? = nil) -> any SphericalViewSource {
         switch self {
         case .fixed(let view), .square(let view), .viewport(let view, _):
-            return LiveSphericalView(view)
+            return LiveSphericalView(view, motion: motion)
         case .atlas(let atlas):
             // Its target looks through the atlas's own views; this one only
             // steadies them.
-            return LiveSphericalView(atlas.views.first ?? .front)
+            return LiveSphericalView(atlas.views.first ?? .front, motion: motion)
         case .path(let path):
-            return LiveSphericalView(path)
+            return LiveSphericalView(path, motion: motion)
         case .timeline(let timeline):
-            let box = LiveSphericalView(timeline.defaultPath)
-            box.timeline = timeline
-            return box
+            return LiveSphericalView(timeline: timeline, motion: motion)
         }
+    }
+}
+
+nonisolated extension SphericalViewTimeline {
+    /// The same clips, each known by its place.
+    var numbered: SphericalViewTimeline<Int> {
+        var numbered = SphericalViewTimeline<Int>(
+            entries: entries.enumerated().map { .init(id: $0, start: $1.start, end: $1.end, path: $1.path) },
+            defaultPath: defaultPath,
+            selectedID: selectedID.flatMap { id in entries.firstIndex { $0.id == id } }
+        )
+        numbered.endHoldTolerance = endHoldTolerance
+        return numbered
     }
 }

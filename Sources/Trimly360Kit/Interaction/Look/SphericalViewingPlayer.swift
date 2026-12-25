@@ -37,11 +37,16 @@ import Foundation
 /// ``sphericalLookContext``, and one that records drags conforms to
 /// ``SphericalLookPlayer``.
 @MainActor
-public protocol SphericalViewingPlayer: SphericalNonRecordingLookPlayer, Sendable {
+public protocol SphericalViewingPlayer<ClipID>: SphericalNonRecordingLookPlayer, Sendable {
+    /// Taken from ``liveView``: `Never` for a `LiveSphericalView()`.
+    //
+    // Said again, because it is inferred from a property that only this protocol has.
+    associatedtype ClipID
+
     /// The player that shows the video.
     var player: AVPlayer { get }
     /// The view its composition reads.
-    var liveView: LiveSphericalView { get }
+    var liveView: LiveSphericalView<ClipID> { get }
     /// The frames its composition shares with the preview. Without a preview, a box
     /// that nothing else uses.
     var frames: SphericalPreviewFrames { get }
@@ -117,18 +122,18 @@ extension SphericalViewingPlayer {
     }
 
     /// What ``liveView`` says a drag edits.
-    public func sphericalEditTarget(at seconds: Double) -> SphericalViewTimeline<UUID>.Target {
+    public func sphericalEditTarget(at seconds: Double) -> SphericalViewTimeline<ClipID>.Target {
         liveView.editTarget(at: seconds)
     }
 
     /// The path in the timeline of ``liveView``.
-    public func sphericalPath(for target: SphericalViewTimeline<UUID>.Target) -> SphericalViewPath {
+    public func sphericalPath(for target: SphericalViewTimeline<ClipID>.Target) -> SphericalViewPath {
         liveView.timeline.path(for: target)
     }
 
     /// Shows the draft, and redraws if it is another one than before.
     public func updateSphericalViewDraft(
-        _ view: SphericalView, for target: SphericalViewTimeline<UUID>.Target, at seconds: Double
+        _ view: SphericalView, for target: SphericalViewTimeline<ClipID>.Target, at seconds: Double
     ) {
         let before = liveView.draft
         liveView.draft = .point(view, on: target, at: seconds)
