@@ -9,9 +9,8 @@ the picture on the GPU for playing, exporting and thumbnails.
 ```swift
 /// A thumbnail of the front of a 360° video; nil for any other file.
 func frontThumbnail(of url: URL) async throws -> CGImage? {
-    let video = try await SphericalVideo.open(url)
-    guard let layout = video.inspection.layout else { return nil }
-    let asset = AVURLAsset(url: url, options: SphericalAssetProbe.assetOptions(pathExtension: url.pathExtension))
+    let video = try await SphericalVideo.open(url, keepingAsset: true)
+    guard let layout = video.inspection.layout, let asset = video.asset else { return nil }
     return try await SphericalStillComposition.frontThumbnail(
         from: asset, layout: layout, maximumSize: CGSize(width: 512, height: 288)
     )
@@ -20,8 +19,10 @@ func frontThumbnail(of url: URL) async throws -> CGImage? {
 
 `SphericalVideo.open` reads a bounded part of the file and decodes nothing. It
 says whether the file is a 360° video, and when it cannot be shown, why
-(`video.inspection.outcome`). An app that renders such files with code of its own
-can stop there and use the facts and the maths alone.
+(`video.inspection.outcome`). With `keepingAsset: true`, `video.asset` is the file it
+opened, ready to play or to make stills of; the file then stays open as long as the
+value or the asset is in use. An app that renders such files with code of its own
+needs no asset, and uses the facts and the maths alone.
 
 [`Examples/VideoInspector`](Examples/VideoInspector/README.md) is a small app for
 macOS and iOS that shows all of it.
@@ -33,7 +34,7 @@ With SwiftPM, in `Package.swift`:
 ```swift
 platforms: [.macOS(.v26), .iOS(.v26)],  // and .tvOS(.v26), .visionOS(.v26)
 dependencies: [
-    .package(url: "https://github.com/zshbleaker/Trimly360Kit", from: "1.0.0"),
+    .package(url: "https://github.com/zshbleaker/Trimly360Kit", from: "1.1.0"),
 ],
 targets: [
     .target(name: "MyTarget", dependencies: [.product(name: "Trimly360Kit", package: "Trimly360Kit")]),
@@ -42,7 +43,7 @@ targets: [
 
 In Xcode: File > Add Package Dependencies, enter
 `https://github.com/zshbleaker/Trimly360Kit`, keep the rule Up to Next Major
-Version from 1.0.0, and add the `Trimly360Kit` product to your target.
+Version from 1.1.0, and add the `Trimly360Kit` product to your target.
 
 The examples here need `import AVFoundation` and `import Trimly360Kit`.
 
@@ -92,7 +93,12 @@ func look(_ view: LiveSphericalView, to direction: SphericalView, at seconds: Do
 ```
 
 For a drag that follows the finger, add a `SphericalPreviewPresenter` and
-`sphericalLookGestures`: see [Playing](Sources/Trimly360Kit/Trimly360Kit.docc/Playing.md).
+`sphericalLookGestures`, over a player that is a `SphericalViewingPlayer`: see
+[Playing](Sources/Trimly360Kit/Trimly360Kit.docc/Playing.md).
+
+An export hands a `SphericalRenderSpec` to the composition instead: the layout, the
+path of the view, the stabilization, and whether a flat video or the whole sphere is
+written. See [Rendering](Sources/Trimly360Kit/Trimly360Kit.docc/Rendering.md).
 
 ## A byte source of your own
 

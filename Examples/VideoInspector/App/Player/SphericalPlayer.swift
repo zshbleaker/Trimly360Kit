@@ -2,7 +2,7 @@
 //  SphericalPlayer.swift
 //  VideoInspector
 //
-//  An AVPlayer that shows a 360° video, and what a look gesture needs from it.
+//  An AVPlayer that shows a 360° video.
 //
 //  Three objects are shared between the composition and the preview:
 //  - `liveView` says where to look. Change it, and no new composition is needed.
@@ -10,9 +10,9 @@
 //    a drag follows the finger (`PlayerSurface`).
 //  - `composition` is kept, to compose a paused frame again.
 //
-//  This player does not record drags made while it plays: a drag turns the whole
-//  video. `SphericalLookPlayer` says what a player that records has to do.
-//  `SphericalNonRecordingLookPlayer` leaves all of that out.
+//  With these and the `AVPlayer` it is a `SphericalViewingPlayer`, which answers
+//  the look gestures and draws a paused frame again: a drag turns the whole video,
+//  and nothing is stored. A player that records drags is a `SphericalLookPlayer`.
 //
 
 import AVFoundation
@@ -20,14 +20,14 @@ import Observation
 import Trimly360Kit
 
 @Observable
-final class SphericalPlayer: SphericalNonRecordingLookPlayer {
+final class SphericalPlayer: SphericalViewingPlayer {
     let player = AVPlayer()
     let liveView = LiveSphericalView()
     let frames = SphericalPreviewFrames()
     /// Holds the running gesture.
     let lookSession = SphericalLookSession()
 
-    private let composition: AVVideoComposition
+    let composition: AVVideoComposition?
     let duration: Double
     /// Where the player is, in seconds on the clock of the source video.
     private(set) var seconds = 0.0
@@ -38,10 +38,11 @@ final class SphericalPlayer: SphericalNonRecordingLookPlayer {
     init(asset: AVAsset, layout: SphericalLayout) async throws {
         // The lens tracks, the disabled ones included, and the audio.
         let playable = try await SphericalComposition.playableAsset(from: asset, layout: layout)
-        composition = try await SphericalComposition.videoComposition(
+        let composition = try await SphericalComposition.videoComposition(
             for: playable, layout: layout, liveView: liveView, previewFrames: frames,
             renderSize: SphericalComposition.previewRenderSize
         )
+        self.composition = composition
         duration = try await playable.load(.duration).seconds
 
         let item = AVPlayerItem(asset: playable)
@@ -50,10 +51,8 @@ final class SphericalPlayer: SphericalNonRecordingLookPlayer {
         item.add(SphericalPreviewOutput.make())
         player.replaceCurrentItem(with: item)
 
-        // The preview took over the drawing, or gave it back.
-        frames.setModeObserver { [weak self] in
-            Task { @MainActor in self?.redraw() }
-        }
+        // The preview takes over the drawing, or gives it back.
+        observeSphericalPreviewMode()
         let interval = CMTime(value: 1, timescale: 10)
         timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
             MainActor.assumeIsolated { self?.seconds = time.seconds }
@@ -91,70 +90,12 @@ final class SphericalPlayer: SphericalNonRecordingLookPlayer {
 
     func setMotion(_ motion: SphericalMotionCorrection?) {
         liveView.motion = motion
-        redraw()
+        redrawSphericalPicture()
     }
 
-    func resetView() {
-        liveView.draft = nil
-        liveView.timeline = SphericalViewTimeline(entries: [], defaultPath: SphericalViewPath(.front))
-        view = .front
-        redraw()
-    }
-
-    /// Shows a change of the view or of the stabilization. While playing the next
-    /// frame does it by itself; a paused frame has to be drawn again.
-    private func redraw() {
-        if frames.isPresenting {
-            frames.noteViewChanged()
-        } else if player.rate == 0 {
-            // The object that was made here, not the one read back from the item:
-            // the item ignores a composition equal to the one it has.
-            player.currentItem?.videoComposition = composition
-        }
-    }
-
-    // MARK: - SphericalNonRecordingLookPlayer
-
-    var lookContext: SphericalLookContext {
-        SphericalLookContext(
-            player: self,
-            // There is nothing to store beyond the live view itself.
-            commit: { _, _, _ in true },
-            commitRecording: { _ in false },
-            reset: { [weak self] in self?.resetView() }
-        )
-    }
-
-    var sphericalLookTime: Double {
-        let time = player.currentTime().seconds
-        return time.isFinite ? time : 0
-    }
-
-    func sphericalView(at seconds: Double) -> SphericalView {
-        liveView.view(at: seconds)
-    }
-
-    func sphericalEditTarget(at seconds: Double) -> SphericalViewTimeline<UUID>.Target {
-        liveView.editTarget(at: seconds)
-    }
-
-    func sphericalPath(for target: SphericalViewTimeline<UUID>.Target) -> SphericalViewPath {
-        liveView.timeline.path(for: target)
-    }
-
-    func updateSphericalViewDraft(_ view: SphericalView, for target: SphericalViewTimeline<UUID>.Target, at seconds: Double) {
-        liveView.draft = .point(view, on: target, at: seconds)
-        self.view = view
-        redraw()
-    }
-
-    func endSphericalViewDraft(committing: Bool) {
-        if committing {
-            liveView.commitDraft()
-        } else {
-            liveView.draft = nil
-        }
+    /// Every change of the view comes through here, by a drag, a double tap or the
+    /// line above.
+    func sphericalPictureChanged() {
         view = liveView.view(at: sphericalLookTime)
-        redraw()
     }
 }

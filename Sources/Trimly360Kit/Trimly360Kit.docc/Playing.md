@@ -8,8 +8,11 @@ stills.
 ``SphericalComposition/playableAsset(from:layout:audio:)`` gathers the lens
 tracks, disabled ones included, into an asset that keeps their ids and times.
 ``SphericalComposition/videoComposition(for:layout:liveView:equirectangular:viewportTangentScale:atlas:previewFrames:supersamples:exportTimeRange:renderSize:configuration:)``
-stitches it. Open a raw recording with
+stitches it. The asset of a local file is ``SphericalVideo/asset``, if it was opened with
+`keepingAsset: true`; the file then stays open as long as the value or the asset is in
+use. If you open a raw recording yourself, do it with
 ``SphericalAssetProbe/assetOptions(pathExtension:)``.
+For an export, see <doc:Rendering>.
 
 ```swift
 let playable = try await SphericalComposition.playableAsset(from: asset, layout: layout)
@@ -86,16 +89,75 @@ func redraw(frames: SphericalPreviewFrames, player: AVPlayer, composition: AVVid
 ```
 
 Call it too from ``SphericalPreviewFrames/setModeObserver(_:)``, which fires when
-the preview takes over the drawing or gives it back.
+the preview takes over the drawing or gives it back. A ``SphericalViewingPlayer`` has
+both already.
 
 ## Gestures
 
 `sphericalLookGestures(enabled:session:context:cropWidth:onHoldChanged:)` adds
 drag, pinch, double tap and, on the Mac, the scroll wheel to the view over the
-picture. Implement ``SphericalNonRecordingLookPlayer`` over your player, as
-`Examples/VideoInspector` does, or ``SphericalLookPlayer`` if a drag made while
-playing is to be recorded as a motion of the view. For a sphere around the viewer on
-visionOS, see ``SphericalImmersivePicture``.
+picture. They turn a ``SphericalLookPlayer``. Which protocol you conform to depends on
+what becomes of a drag:
+
+| A drag | Conform to | You write |
+|---|---|---|
+| only turns the picture | ``SphericalViewingPlayer`` | the player, the live view, the frames and the composition, as properties |
+| is stored, as one view for a time | ``SphericalNonRecordingLookPlayer`` | how a drag is shown and ends |
+| made while playing is recorded as a motion of the view | ``SphericalLookPlayer`` | the recording as well |
+
+The first is all that a viewer or a file preview needs. `previewItem` is the function
+from above:
+
+```swift
+/// A player to look around in a 360° video with. It stores nothing.
+@MainActor
+final class Viewer: SphericalViewingPlayer {
+    let player = AVPlayer()
+    let liveView = LiveSphericalView()
+    let frames = SphericalPreviewFrames()
+    private(set) var composition: AVVideoComposition?
+
+    func show(_ asset: AVAsset, layout: SphericalLayout) async throws {
+        observeSphericalPreviewMode()
+        let made = try await previewItem(asset: asset, layout: layout, frames: frames, liveView: liveView)
+        composition = made.composition
+        player.replaceCurrentItem(with: made.item)
+    }
+
+    func steady(_ motion: SphericalMotionCorrection?) {
+        liveView.motion = motion
+        redrawSphericalPicture()
+    }
+
+    func close() {
+        frames.setModeObserver(nil)
+        player.replaceCurrentItem(with: nil)
+        frames.removeAll()
+    }
+}
+
+/// Lies over the picture: drag to look around, pinch or scroll to zoom, double-tap
+/// to look ahead again.
+struct LookLayer: View {
+    let viewer: Viewer
+    @State private var session = SphericalLookSession()
+
+    var body: some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .sphericalLookGestures(enabled: true, session: session, context: viewer.sphericalLookContext)
+            .onDisappear { session.cancel(in: viewer.sphericalLookContext) }
+    }
+}
+```
+
+``SphericalViewingPlayer/redrawSphericalPicture()`` is for changes you make to the
+live view yourself, such as the stabilization. If something follows the view, such as
+a label with the direction or a display clock of your own that rests while nothing
+moves, implement ``SphericalViewingPlayer/sphericalPictureChanged()``: it is called
+before every redraw. `Examples/VideoInspector` is a whole app around such a player.
+
+For a sphere around the viewer on visionOS, see ``SphericalImmersivePicture``.
 
 ## Stills
 

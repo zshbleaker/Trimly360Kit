@@ -7,7 +7,7 @@ wrong.
 
 | You have | Call | Who does the reading |
 |---|---|---|
-| a local file URL | ``SphericalVideo/open(_:)`` | the library; you hold security-scoped access |
+| a local file URL | ``SphericalVideo/open(_:keepingAsset:)`` | the library; you hold security-scoped access |
 | an `AVAsset` and its bytes | ``SphericalAssetProbe/request(for:pathExtension:)``, then ``SphericalProbeRequest/inspect(reading:cameras:)`` | you |
 | tracks from your demuxer and bytes from anywhere | a ``SphericalProbeRequest`` of your own, then `inspect` | you |
 | container bytes and only the standard tags wanted | ``SphericalVideoMetadataReader/read(_:)`` | you |
@@ -25,6 +25,12 @@ metadata it read, and the outcome.
   video track.
 
 A failed read is an error, never an outcome, so do not store it as one.
+
+To go on and draw the video, open it with `keepingAsset: true`. A ``SphericalVideo``
+with a layout then has the ``SphericalVideo/asset`` it was probed through, for
+``SphericalComposition`` and ``SphericalStillComposition``, and the file stays open as
+long as the value or the asset is in use. Without it `asset` is nil, and only a
+recording that can have telemetry stays open.
 
 ## Which declaration wins
 

@@ -15,9 +15,8 @@ on a server, is enough for them.
 ```swift
 /// A thumbnail of the front of a 360° video; nil for any other file.
 func frontThumbnail(of url: URL) async throws -> CGImage? {
-    let video = try await SphericalVideo.open(url)
-    guard let layout = video.inspection.layout else { return nil }
-    let asset = AVURLAsset(url: url, options: SphericalAssetProbe.assetOptions(pathExtension: url.pathExtension))
+    let video = try await SphericalVideo.open(url, keepingAsset: true)
+    guard let layout = video.inspection.layout, let asset = video.asset else { return nil }
     return try await SphericalStillComposition.frontThumbnail(
         from: asset, layout: layout, maximumSize: CGSize(width: 512, height: 288)
     )
@@ -73,10 +72,12 @@ func frontThumbnail(of url: URL) async throws -> CGImage? {
 ### Drawing
 
 - ``SphericalComposition``
+- ``SphericalRenderSpec``
 - ``SphericalRenderConfiguration``
 - ``SphericalStillComposition``
 - ``SphericalPreviewPresenter``
 - ``SphericalPreviewFrames``
+- ``SphericalViewingPlayer``
 - ``SphericalLookSession``
 
 ### Metadata boxes and cameras

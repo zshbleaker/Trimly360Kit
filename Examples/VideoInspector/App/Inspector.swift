@@ -52,15 +52,13 @@ final class Inspector {
     private func load(_ file: PickedFile) async throws {
         // Reads a bounded part of the file and decodes nothing. A file that is
         // no 360° video is an answer, not an error.
-        let video = try await SphericalVideo.open(file.url)
+        let video = try await SphericalVideo.open(file.url, keepingAsset: true)
         try Task.checkCancellation()
         self.video = video
-        guard let layout = video.inspection.layout else { return }
+        // The asset is the file that was opened above, which stays open as long as
+        // the video or the asset is in use.
+        guard let layout = video.inspection.layout, let asset = video.asset else { return }
 
-        // A raw recording opens as a movie only with these options.
-        let asset = AVURLAsset(
-            url: file.url, options: SphericalAssetProbe.assetOptions(pathExtension: file.url.pathExtension)
-        )
         let player = try await SphericalPlayer(asset: asset, layout: layout)
         try Task.checkCancellation()
         self.player = player

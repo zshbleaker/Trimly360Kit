@@ -1,6 +1,7 @@
 # Rendering
 
-How a frame is made, how to colour it, and how much memory it takes.
+How a frame is made, how to write an export, how to colour it, and how much memory
+it takes.
 
 ## The order
 
@@ -16,9 +17,47 @@ For every frame:
 
 So `process` works at the size of the output and never sees its tags.
 
+## An export
+
+A ``SphericalRenderSpec`` says what is written: the layout, the path of the view, the
+``SphericalExportMode``, the stabilization and the telemetry for it. Hand it over
+whole, and the composition is made for it, supersampled:
+
+```swift
+/// What an export writes, and the colour of its frames, which the settings of the
+/// writer depend on.
+func exportComposition(
+    of asset: AVAsset, as spec: SphericalRenderSpec, clip: SphericalViewPath?, range: CMTimeRange
+) async throws -> (asset: AVAsset, composition: AVVideoComposition, colour: SphericalRenderConfiguration) {
+    let playable = try await SphericalComposition.playableAsset(from: asset, layout: spec.layout, audio: .exported)
+    let made = try await SphericalComposition.videoComposition(
+        for: playable, rendering: spec, through: clip, exportTimeRange: range
+    ) { timingTrack, budget in
+        let colour = try await SphericalRenderConfiguration.sourceColor(timingTrack, budget)
+        return (configuration: colour, context: colour)
+    }
+    return (playable, made.composition, made.context)
+}
+```
+
+``SphericalComposition/videoComposition(for:rendering:through:exportTimeRange:renderSize:configuring:)``
+has no default for the range and the colour, because an export that forgets one of
+them still runs: without a range a lens whose frames are missing is drawn black
+instead of failing the export. What your closure returns as `context` comes back
+beside the composition: the grade it chose, its pixel format, or nothing (`()`).
+
+- If ``SphericalRenderSpec/awaitsMotionData`` is true, read the telemetry first and
+  set ``SphericalRenderSpec/motionData``.
+- For a still that looks like the export, use ``SphericalRenderSpec/forScreenshot``,
+  a ``SphericalViewPath`` of its one view, no range, and `audio: .none` for the asset.
+- If ``SphericalRenderSpec/writesProjection`` is true, the file has to be tagged:
+  <doc:Tags>.
+
 ## Colour and HDR
 
-Without a configuration the output keeps the colour of the source. An HLG or PQ
+Without a configuration the output keeps the colour of the source.
+``SphericalRenderConfiguration/sourceColor`` says the same in words, wherever a
+`configuration` is asked for. An HLG or PQ
 source stays HDR; an untagged BT.2020 source is taken as HLG. A 10-bit source is
 rendered in half-float. A log recording keeps its encoding and its tags: nil
 `colorProperties` keeps those of the lens frame, and nothing else would.
@@ -68,7 +107,9 @@ func graded(cube: Data, size: Int) -> SphericalRenderConfiguration.Provider {
 }
 ```
 
-It goes in the `configuration` argument of a composition or a still. The context
+It goes in the `configuration` argument of a composition or a still; in the closure of
+an export, call it with the track and the budget as `sourceColor` is called above. The
+context
 needs a linear working space with extended range, half-float precision, and at
 least the memory target of the budget. Share it between compositions.
 

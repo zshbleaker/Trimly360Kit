@@ -16,9 +16,8 @@ import Trimly360Kit
 
 /// A thumbnail of the front of a 360° video; nil for any other file.
 func frontThumbnail(of url: URL) async throws -> CGImage? {
-    let video = try await SphericalVideo.open(url)
-    guard let layout = video.inspection.layout else { return nil }
-    let asset = AVURLAsset(url: url, options: SphericalAssetProbe.assetOptions(pathExtension: url.pathExtension))
+    let video = try await SphericalVideo.open(url, keepingAsset: true)
+    guard let layout = video.inspection.layout, let asset = video.asset else { return nil }
     return try await SphericalStillComposition.frontThumbnail(
         from: asset, layout: layout, maximumSize: CGSize(width: 512, height: 288)
     )
@@ -118,6 +117,20 @@ struct ReadingExampleTests {
         try SyntheticMP4.file().write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
         #expect(try await frontThumbnail(of: url) == nil)
+    }
+
+    @Test(.enabled(if: canStitch, "This machine has no GPU that runs the stitch kernels."))
+    func aThumbnailOfAFinishedVideo() async throws {
+        let shown = try await PaintedVideo.sphere.withAsset { painted in
+            let tagged = temporaryURL("sphere.mov")
+            defer { try? FileManager.default.removeItem(at: tagged) }
+            try writeTaggedCopy(of: painted.url, to: tagged)
+            let thumbnail = try #require(try await frontThumbnail(of: tagged))
+            #expect(thumbnail.width == 512 && thumbnail.height == 288)
+            return try middle(of: thumbnail)
+        }
+        let painted = try PaintedVideo.sphere.colour(at: .front, layout: .equirectangular(.full)) - shown
+        #expect(max(abs(painted.x), abs(painted.y), abs(painted.z)) < 8, "\(painted)")
     }
 
     @Test func aRemoteSourceGivesTheSameAnswer() throws {

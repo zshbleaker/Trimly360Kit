@@ -10,6 +10,7 @@ import AVFoundation
 import CoreImage
 import CoreImage.CIFilterBuiltins
 import Foundation
+import SwiftUI
 import Testing
 import Trimly360Kit
 
@@ -51,7 +52,63 @@ func redraw(frames: SphericalPreviewFrames, player: AVPlayer, composition: AVVid
         player.currentItem?.videoComposition = composition
     }
 }
+
+/// A player to look around in a 360° video with. It stores nothing.
+@MainActor
+final class Viewer: SphericalViewingPlayer {
+    let player = AVPlayer()
+    let liveView = LiveSphericalView()
+    let frames = SphericalPreviewFrames()
+    private(set) var composition: AVVideoComposition?
+
+    func show(_ asset: AVAsset, layout: SphericalLayout) async throws {
+        observeSphericalPreviewMode()
+        let made = try await previewItem(asset: asset, layout: layout, frames: frames, liveView: liveView)
+        composition = made.composition
+        player.replaceCurrentItem(with: made.item)
+    }
+
+    func steady(_ motion: SphericalMotionCorrection?) {
+        liveView.motion = motion
+        redrawSphericalPicture()
+    }
+
+    func close() {
+        frames.setModeObserver(nil)
+        player.replaceCurrentItem(with: nil)
+        frames.removeAll()
+    }
+}
+
+/// Lies over the picture: drag to look around, pinch or scroll to zoom, double-tap
+/// to look ahead again.
+struct LookLayer: View {
+    let viewer: Viewer
+    @State private var session = SphericalLookSession()
+
+    var body: some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .sphericalLookGestures(enabled: true, session: session, context: viewer.sphericalLookContext)
+            .onDisappear { session.cancel(in: viewer.sphericalLookContext) }
+    }
+}
 #endif
+
+/// What an export writes, and the colour of its frames, which the settings of the
+/// writer depend on.
+func exportComposition(
+    of asset: AVAsset, as spec: SphericalRenderSpec, clip: SphericalViewPath?, range: CMTimeRange
+) async throws -> (asset: AVAsset, composition: AVVideoComposition, colour: SphericalRenderConfiguration) {
+    let playable = try await SphericalComposition.playableAsset(from: asset, layout: spec.layout, audio: .exported)
+    let made = try await SphericalComposition.videoComposition(
+        for: playable, rendering: spec, through: clip, exportTimeRange: range
+    ) { timingTrack, budget in
+        let colour = try await SphericalRenderConfiguration.sourceColor(timingTrack, budget)
+        return (configuration: colour, context: colour)
+    }
+    return (playable, made.composition, made.context)
+}
 
 /// A configuration that puts a lookup table on every frame. `cube` holds
 /// `size³` RGBA floats, red changing fastest.
@@ -112,6 +169,75 @@ struct RenderingExampleTests {
         }
     }
     #endif
+
+    #if !os(tvOS)
+    @Test(.enabled(if: canStitch, "This machine has no GPU that runs the stitch kernels."))
+    @MainActor
+    func aViewer() async throws {
+        let video = PaintedVideo.fisheyes
+        let layout = try video.layout()
+        try await video.withAsset { @MainActor asset in
+            let viewer = Viewer()
+            try await viewer.show(asset, layout: layout)
+            _ = LookLayer(viewer: viewer).body
+            let session = SphericalLookSession(), context = viewer.sphericalLookContext
+            session.pointerMoved(dx: 0, dy: 0, viewportWidth: 1000, in: context)
+            session.pointerMoved(dx: 300, dy: 0, viewportWidth: 1000, in: context)
+            session.pointerEnded(committing: true, in: context)
+            let turned = viewer.sphericalView(at: 0)
+            #expect(turned != .front && viewer.liveView.draft == nil)
+            let shown = try await middle(of: try #require(viewer.player.currentItem))
+            let off = try video.colour(at: turned, layout: layout) - shown
+            #expect(max(abs(off.x), abs(off.y), abs(off.z)) < 8, "\(off)")
+
+            viewer.steady(nil)
+            viewer.resetSphericalView()
+            #expect(viewer.sphericalView(at: 0) == .front)
+            viewer.close()
+            #expect(viewer.player.currentItem == nil && viewer.sphericalLookTime == 0)
+        }
+    }
+    #endif
+
+    @Test(.enabled(if: canStitch, "This machine has no GPU that runs the stitch kernels."))
+    func anExport() async throws {
+        let video = PaintedVideo.sphere
+        let layout = try video.layout()
+        let spec = SphericalRenderSpec(
+            layout: layout, defaultPath: SphericalViewPath(.back), exportMode: .reframed(aspect: .square, resolution: .hd1080)
+        )
+        let whole = CMTimeRange(start: .zero, duration: CMTime(value: 3, timescale: 30))
+        let turned = SphericalView(yawDegrees: 60, pitchDegrees: 20)
+        try await video.withAsset { asset in
+            for (clip, view) in [(nil, .back), (SphericalViewPath(turned), turned)] as [(SphericalViewPath?, SphericalView)] {
+                let made = try await exportComposition(of: asset, as: spec, clip: clip, range: whole)
+                #expect(made.composition.renderSize == CGSize(width: 1920, height: 1920))
+                #expect(made.colour.colorProperties?[AVVideoColorPrimariesKey] == made.composition.colorPrimaries)
+                #expect(!made.colour.isHDR && made.colour.process == nil)
+                let generator = AVAssetImageGenerator(asset: made.asset)
+                generator.videoComposition = made.composition
+                let shown = try middle(of: try await generator.image(at: .zero).image)
+                let off = try video.colour(at: view, layout: layout) - shown
+                #expect(max(abs(off.x), abs(off.y), abs(off.z)) < 8, "\(view): \(off)")
+            }
+        }
+    }
+
+    @Test(.enabled(if: canStitch, "This machine has no GPU that runs the stitch kernels."))
+    func theColourOfTheSource() async throws {
+        let video = PaintedVideo.sphere
+        let layout = try video.layout()
+        try await video.withAsset { asset in
+            let thumbnail = try await SphericalStillComposition.frontThumbnail(
+                from: asset, layout: layout, maximumSize: CGSize(width: 512, height: 288),
+                configuration: SphericalRenderConfiguration.sourceColor
+            )
+            let silent = try await SphericalStillComposition.frontThumbnail(
+                from: asset, layout: layout, maximumSize: CGSize(width: 512, height: 288)
+            )
+            #expect(thumbnail.dataProvider?.data == silent.dataProvider?.data)
+        }
+    }
 
     /// A table that turns every colour red.
     @Test(.enabled(if: canStitch, "This machine has no GPU that runs the stitch kernels."))

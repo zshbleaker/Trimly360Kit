@@ -22,7 +22,7 @@ struct PlayerView: View {
                     Color.clear
                         .contentShape(Rectangle())
                         .sphericalLookGestures(
-                            enabled: true, session: player.lookSession, context: player.lookContext
+                            enabled: true, session: player.lookSession, context: player.sphericalLookContext
                         )
                 }
                 .aspectRatio(16.0 / 9, contentMode: .fit)
