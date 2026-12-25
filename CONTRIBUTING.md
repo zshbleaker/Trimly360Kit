@@ -121,11 +121,31 @@ shows the same.
 1. In `CHANGELOG.md`, put the changes under the new version and its date, and add
    the link to the release at the bottom. Say which cameras or files a change of
    behaviour affects.
-2. Run `Tools/test.sh`, `Tools/test.sh --asan` and `Tools/test.sh --tsan`.
-3. Run `Tools/test.sh --platforms` and `Tools/test.sh --example`.
-4. Tag the commit with the bare version, such as `1.0.0`, and push the tag. A tag
+2. Begin the entry of every release after the first with what the same file can
+   now give, as described under "What hosts cache" below.
+3. Run `Tools/test.sh`, `Tools/test.sh --asan` and `Tools/test.sh --tsan`.
+4. Run `Tools/test.sh --platforms` and `Tools/test.sh --example`.
+5. Tag the commit with the bare version, such as `1.0.0`, and push the tag. A tag
    that has been pushed is never moved.
-5. Make a GitHub release of the tag, with the changelog entries as its notes.
+6. Make a GitHub release of the tag, with the changelog entries as its notes.
 
 A new case of a public enum breaks the exhaustive switches of callers, so it waits
 for a major version.
+
+### What hosts cache
+
+Hosts keep what the library found in a file, so they need to know what to drop
+after an update. Every release answers each of these, on a line of its own, for a
+file that has not changed:
+
+```markdown
+- Probe results (layout, calibration, camera body): unchanged.
+- Telemetry (samples, clock origin, axes, fusion): changed for GoPro `.360`
+  files, whose samples start one frame later.
+- Default colour and frame timing: unchanged.
+```
+
+Write `unchanged`, or `changed` with the cameras or files affected and what is
+different. None of the three is left out, also when nothing changed: a missing
+line cannot be told from a forgotten one. A read limit that lets a file give more
+or less than before counts as a change.
