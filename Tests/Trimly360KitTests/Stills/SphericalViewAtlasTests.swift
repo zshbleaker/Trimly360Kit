@@ -16,7 +16,7 @@ import Testing
 
 @Suite("Spherical view atlas")
 struct SphericalViewAtlasTests {
-    private static let four = SphericalView.analysisDirections
+    private static let four = SphericalView.fourDirections
 
     @Test("four views make a 2 × 2 atlas, tile i in row i / 2, column i % 2 from the top left")
     func fourViewsTwoByTwo() {

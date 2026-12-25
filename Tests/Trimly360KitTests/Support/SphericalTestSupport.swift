@@ -81,3 +81,11 @@ nonisolated enum Approx {
         a.count == b.count && zip(a, b).allSatisfy { abs($0 - $1) <= tolerance }
     }
 }
+
+extension SphericalView {
+    /// Front, right, back, left, level, at 100°: views that together see all
+    /// round, as test data.
+    static let fourDirections: [SphericalView] = [0.0, 90, 180, -90].map {
+        SphericalView(yawDegrees: $0, pitchDegrees: 0, fovDegrees: 100)
+    }
+}

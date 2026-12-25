@@ -35,13 +35,14 @@ public nonisolated struct SphericalViewTimeline<ID: Hashable & Sendable>: Hashab
     /// One clip: a range of the video, and how it looks.
     public nonisolated struct Entry: Hashable, Sendable {
         /// The caller's identifier of the clip.
-        var id: ID
-        /// The clip's range, [start, end); a still has start == end and owns
-        /// exactly that instant.
-        var start: Double
-        var end: Double
+        public internal(set) var id: ID
+        /// The first moment of the clip, in seconds. The clip's range is
+        /// [start, end); a still has start == end and owns exactly that instant.
+        public internal(set) var start: Double
+        /// The moment after the clip's last one.
+        public internal(set) var end: Double
         /// The clip's own path; nil follows the file's.
-        var path: SphericalViewPath?
+        public internal(set) var path: SphericalViewPath?
 
         /// A clip.
         ///
@@ -77,7 +78,7 @@ public nonisolated struct SphericalViewTimeline<ID: Hashable & Sendable>: Hashab
     /// after a clip's end, belongs to that clip. Nil while playing.
     public var endHoldTolerance: Double?
     /// The file's path: outside clips, and in clips without one of their own.
-    var defaultPath: SphericalViewPath
+    public internal(set) var defaultPath: SphericalViewPath
     /// The clip that wins where several contain a moment.
     public internal(set) var selectedID: ID?
 

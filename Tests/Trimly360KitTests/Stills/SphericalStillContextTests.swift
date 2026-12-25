@@ -19,7 +19,7 @@ struct SphericalStillContextTests {
     func analysisAndViewport() {
         let portrait = SphericalFrameViews.viewport(.back, aspect: .portrait9x16)
         #expect(portrait.liveView().view(at: 0) == .back)
-        for view in SphericalView.analysisDirections {
+        for view in SphericalView.fourDirections {
             let square = SphericalFrameViews.square(view)
             #expect(square.frameAspect == 1)
             #expect(abs(atan(view.projection.halfWidth * square.viewportTangentScale) * 180 / .pi - 50) < 1e-9)

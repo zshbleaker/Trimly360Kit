@@ -81,7 +81,7 @@ struct SphericalPatternRecorder {
         ] + [2.0, 3, 6, 9].map { path.view(at: $0 / 30) }
         for view in views { try stitch(.viewport(view), 192, 108, Self.name(view)) }
         // An analysis direction is square; a 9:16 export is the middle of the 16:9 frame.
-        try stitch(.viewport(SphericalView.analysisDirections[1]), 108, 108, Self.name(SphericalView.analysisDirections[1]))
+        try stitch(.viewport(SphericalView.fourDirections[1]), 108, 108, Self.name(SphericalView.fourDirections[1]))
         let portrait = SphericalExportMode.reframed(aspect: .portrait9x16).viewportTangentScale
         try stitch(.viewport(views[0], halfWidthScale: portrait), 108, 192, Self.name(views[0]))
         try stitch(.equirectangular, 256, 128, "sphere")

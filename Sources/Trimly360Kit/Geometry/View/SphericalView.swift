@@ -67,16 +67,6 @@ public nonisolated struct SphericalView: Hashable, Sendable {
     /// Front, back, left, right, up, down.
     public static let presets: [SphericalView] = [front, back, left, right, up, down]
 
-    /// Four level directions that together see what is around the camera, for
-    /// recognising people or text in frames a model understands: front, right,
-    /// back, left at 100°. Neighbours overlap by 10°. Rendered into square
-    /// frames each also reaches ±50° up and down, where a 16:9 frame reaches
-    /// ±34°.
-    public static let analysisDirections: [SphericalView] = [0.0, 90, 180, -90].map {
-        SphericalView(yawDegrees: $0, pitchDegrees: 0, fovDegrees: analysisFOV)
-    }
-    static let analysisFOV = 100.0
-
     // MARK: - Values
 
     /// The same view with the yaw wrapped into (−180, 180], the pitch and

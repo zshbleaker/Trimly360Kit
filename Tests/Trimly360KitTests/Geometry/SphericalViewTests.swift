@@ -123,7 +123,7 @@ struct SphericalViewTests {
     func codableRoundTripIsEqual() throws {
         #expect(Mirror(reflecting: SphericalView()).children.map(\.label) == ["yawDegrees", "pitchDegrees", "fovDegrees"],
                 "a field added here is stored, synced and compared; a render input goes beside the view")
-        let views = SphericalView.presets + SphericalView.analysisDirections + [
+        let views = SphericalView.presets + SphericalView.fourDirections + [
             SphericalView(yawDegrees: 12.5, pitchDegrees: -3, fovDegrees: 75),
             SphericalView(yawDegrees: 540, pitchDegrees: 120, fovDegrees: 400).normalized,
             SphericalView(yawDegrees: -179.99, pitchDegrees: -89.5, fovDegrees: 300),
