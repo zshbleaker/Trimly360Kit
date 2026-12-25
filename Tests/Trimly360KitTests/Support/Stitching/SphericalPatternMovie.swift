@@ -123,6 +123,19 @@ nonisolated enum SphericalPatternMovie {
         return pixels
     }
 
+    /// Where the frames are read. A read waits for the compositor, and the tests run
+    /// side by side: on the threads of Swift's cooperative pool, enough of them at once
+    /// left none for the compositor, and all waited for ever.
+    private static let reads = BlockingReads(width: 4)
+
+    /// Moves a reader and its output to the thread that reads them.
+    ///
+    /// Safety: made by one task, handed over once and used by that one operation only.
+    private struct Reading: @unchecked Sendable {
+        let reader: AVAssetReader
+        let output: AVAssetReaderVideoCompositionOutput
+    }
+
     /// The RGBA pixels of every frame `composition` renders from `asset`
     /// (BGRA swapped to RGBA), in order.
     static func readFrames(_ asset: AVAsset, composition: AVVideoComposition) async throws -> [[UInt8]] {
@@ -133,14 +146,17 @@ nonisolated enum SphericalPatternMovie {
         ])
         output.videoComposition = composition
         reader.add(output)
-        guard reader.startReading() else { throw reader.error ?? CocoaError(.fileReadUnknown) }
-        var frames: [[UInt8]] = []
-        while let sample = output.copyNextSampleBuffer() {
-            guard let pixels = CMSampleBufferGetImageBuffer(sample) else { continue }
-            frames.append(rgba(pixels))
+        let reading = Reading(reader: reader, output: output)
+        return try await reads.run {
+            guard reading.reader.startReading() else { throw reading.reader.error ?? CocoaError(.fileReadUnknown) }
+            var frames: [[UInt8]] = []
+            while let sample = reading.output.copyNextSampleBuffer() {
+                guard let pixels = CMSampleBufferGetImageBuffer(sample) else { continue }
+                frames.append(rgba(pixels))
+            }
+            if reading.reader.status == .failed { throw reading.reader.error ?? CocoaError(.fileReadUnknown) }
+            return frames
         }
-        if reader.status == .failed { throw reader.error ?? CocoaError(.fileReadUnknown) }
-        return frames
     }
 
     static func rgba(_ pixels: CVPixelBuffer) -> [UInt8] {
