@@ -39,3 +39,9 @@ jobs:
           persist-credentials: false
       - run: xcrun swift --version
       - run: ${{ matrix.command }}
+        timeout-minutes: 25
+      # A test run that hangs prints nothing more; its stacks say where it waits.
+      - name: Stacks of a test run that did not end
+        if: failure()
+        run: |
+          for pid in $(pgrep -f swiftpm-testing-helper); do sample "$pid" 3 -mayDie || true; done

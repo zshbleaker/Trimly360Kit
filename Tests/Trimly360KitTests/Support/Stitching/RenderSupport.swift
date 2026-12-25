@@ -15,12 +15,14 @@ import Testing
 
 nonisolated enum RenderSupport {
     /// Whether the GPU of this machine runs the stitch kernels and gives pixels
-    /// back. A hosted runner may have no Metal device, or one that takes the work
-    /// and draws nothing. `TRIMLY360KIT_TESTS_WITHOUT_GPU=1` answers for such a
-    /// machine, to see what still runs there.
+    /// back. A hosted runner may have no Metal device, one that takes the work
+    /// and draws nothing, or a virtual one that draws a small picture and stops
+    /// answering under the rendering tests; the last has no dynamic libraries.
+    /// `TRIMLY360KIT_TESTS_WITHOUT_GPU=1` answers for such a machine, to see what
+    /// still runs there.
     static let canStitch: Bool = {
         guard ProcessInfo.processInfo.environment["TRIMLY360KIT_TESTS_WITHOUT_GPU"] != "1",
-              MTLCreateSystemDefaultDevice() != nil, SphericalKernel.isAvailable,
+              MTLCreateSystemDefaultDevice()?.supportsDynamicLibraries == true, SphericalKernel.isAvailable,
               let stitched = try? SphericalKernel.stitch(
                   [CIImage(color: .white).cropped(to: CGRect(x: 0, y: 0, width: 8, height: 4))],
                   parameters: SphericalKernelParameters(layout: .equirectangular(.full)),
