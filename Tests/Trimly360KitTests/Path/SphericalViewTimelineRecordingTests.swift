@@ -197,8 +197,10 @@ struct SphericalViewTimelineRecordingTests {
         ]))
         var before = timeline()
         before.defaultPath = later
-        let zigzag = (0...3_000).map { index in
-            Sample(time: 4 + Double(index) / 100, view: SphericalView(yawDegrees: index % 2 == 0 ? 60 : -60 + Double(index % 7)))
+        // With the types written out: Swift 6.3 gives up on inferring them.
+        let zigzag: [Sample] = (0...3_000).map { (index: Int) -> Sample in
+            let yaw: Double = index % 2 == 0 ? 60 : -60 + Double(index % 7)
+            return Sample(time: 4 + Double(index) / 100, view: SphericalView(yawDegrees: yaw))
         }
         let after = before.recording(zigzag)
         let recordedKeys = after.defaultPath.keys.filter { $0.time >= 4 && $0.time <= 34 }
