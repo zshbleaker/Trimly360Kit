@@ -6,7 +6,7 @@
 //  attitude track that stops before the recording does says so.
 //
 
-import TrimlyMediaKit
+@_spi(Trimly360Kit) import TrimlyMediaKit
 import Foundation
 import simd
 import Testing

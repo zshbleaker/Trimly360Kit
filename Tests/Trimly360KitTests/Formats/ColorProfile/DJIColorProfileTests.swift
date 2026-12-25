@@ -7,7 +7,7 @@
 //  Rec. 709). Values measured on real files are listed in the reader's header.
 //
 
-import TrimlyMediaKit
+@_spi(Trimly360Kit) import TrimlyMediaKit
 import Foundation
 import Testing
 @testable import Trimly360Kit

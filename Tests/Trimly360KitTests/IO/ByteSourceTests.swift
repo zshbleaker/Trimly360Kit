@@ -5,7 +5,7 @@
 //  The contract of `MediaByteSource`, on the memory and the file source.
 //
 
-import TrimlyMediaKit
+@_spi(Trimly360Kit) import TrimlyMediaKit
 import Foundation
 import Testing
 @testable import Trimly360Kit

@@ -10,7 +10,7 @@
 //  and the caller's own colour and per-frame step applied.
 //
 
-import TrimlyMediaKit
+@_spi(Trimly360Kit) import TrimlyMediaKit
 import AVFoundation
 import CoreImage
 import Foundation

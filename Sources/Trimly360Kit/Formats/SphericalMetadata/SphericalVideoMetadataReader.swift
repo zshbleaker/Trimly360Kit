@@ -12,7 +12,7 @@
 //  THIRD_PARTY_NOTICES.md).
 //
 
-import TrimlyMediaKit
+@_spi(Trimly360Kit) import TrimlyMediaKit
 import Foundation
 
 /// Reads the Spherical Video metadata of an MP4 or MOV file, without needing its

@@ -27,7 +27,7 @@
 //  Pure logic: Foundation and simd only.
 //
 
-import TrimlyMediaKit
+@_spi(Trimly360Kit) import TrimlyMediaKit
 import Foundation
 import simd
 

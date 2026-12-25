@@ -1,0 +1,15 @@
+{
+  "originHash" : "8c74bf3a358d347585d16440cef4c8e73a7f5cd6beef04c82ef0f71d675cd443",
+  "pins" : [
+    {
+      "identity" : "trimlymediakit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/zshbleaker/TrimlyMediaKit",
+      "state" : {
+        "revision" : "61fb290500d7cea3ef72893b5ee86d5ce3be76c8",
+        "version" : "1.0.0"
+      }
+    }
+  ],
+  "version" : 3
+}

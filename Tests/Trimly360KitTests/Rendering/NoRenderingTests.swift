@@ -8,7 +8,7 @@
 //
 
 #if os(macOS)
-import TrimlyMediaKit
+@_spi(Trimly360Kit) import TrimlyMediaKit
 import CoreImage
 import Darwin
 import Foundation

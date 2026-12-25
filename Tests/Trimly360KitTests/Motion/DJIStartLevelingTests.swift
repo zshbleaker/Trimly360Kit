@@ -8,7 +8,7 @@
 //  camera is a no-op.
 //
 
-import TrimlyMediaKit
+@_spi(Trimly360Kit) import TrimlyMediaKit
 import Foundation
 import simd
 import Testing

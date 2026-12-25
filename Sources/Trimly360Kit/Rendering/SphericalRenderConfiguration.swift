@@ -9,7 +9,7 @@
 //  and is what a caller gets who says nothing.
 //
 
-import TrimlyMediaKit
+@_spi(Trimly360Kit) import TrimlyMediaKit
 import AVFoundation
 import CoreImage
 import Foundation

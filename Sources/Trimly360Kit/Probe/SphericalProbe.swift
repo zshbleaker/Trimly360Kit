@@ -22,7 +22,7 @@
 //  Nothing here imports AVFoundation.
 //
 
-import TrimlyMediaKit
+@_spi(Trimly360Kit) import TrimlyMediaKit
 import CoreMedia
 import Foundation
 

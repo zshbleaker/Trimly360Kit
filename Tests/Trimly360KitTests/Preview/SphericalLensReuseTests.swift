@@ -9,7 +9,7 @@
 //  it was made from.
 //
 
-import TrimlyMediaKit
+@_spi(Trimly360Kit) import TrimlyMediaKit
 import CoreImage
 import CoreVideo
 import Foundation

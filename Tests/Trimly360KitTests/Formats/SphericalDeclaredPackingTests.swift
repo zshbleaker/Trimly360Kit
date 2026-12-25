@@ -7,7 +7,7 @@
 //  under) would be unwrapped as one sphere.
 //
 
-import TrimlyMediaKit
+@_spi(Trimly360Kit) import TrimlyMediaKit
 import CoreMedia
 import Foundation
 import Testing

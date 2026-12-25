@@ -15,7 +15,7 @@
 //    else the spherical boxes of the first video track.
 //
 
-import TrimlyMediaKit
+@_spi(Trimly360Kit) import TrimlyMediaKit
 import Foundation
 
 /// What is known about a file before its container bytes are read, and the

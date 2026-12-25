@@ -12,7 +12,7 @@ which (``SphericalLayout``), reads how the camera moved
 The first two parts need no decoder and no GPU. A demuxer of your own, or a file
 on a server, is enough for them.
 
-Import the separate `TrimlyMediaKit` product for `MediaByteSource`,
+Import the separate `TrimlyMediaKit` package for `MediaByteSource`,
 `LocalMediaByteSource`, `MediaDataSource`, `CameraBody` and `CameraRecording`.
 It also provides `MP4Container` for listing boxes and rewriting a trailing movie box.
 

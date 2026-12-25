@@ -15,7 +15,7 @@
 //  compression property at encoding time, which no box can add afterwards.
 //
 
-import TrimlyMediaKit
+@_spi(Trimly360Kit) import TrimlyMediaKit
 import Foundation
 
 /// Makes Spherical Video V2 boxes and puts them into the movie box of a file.

@@ -6,7 +6,7 @@
 //  around a read that is under way.
 //
 
-import TrimlyMediaKit
+@_spi(Trimly360Kit) import TrimlyMediaKit
 import Foundation
 import Synchronization
 import Testing

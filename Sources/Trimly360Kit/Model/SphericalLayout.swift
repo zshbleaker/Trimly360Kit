@@ -12,7 +12,7 @@
 //  comparable and cheap to store.
 //
 
-import TrimlyMediaKit
+@_spi(Trimly360Kit) import TrimlyMediaKit
 import CoreMedia
 import Foundation
 

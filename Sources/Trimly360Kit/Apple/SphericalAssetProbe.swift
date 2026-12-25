@@ -9,7 +9,7 @@
 //  library that needs AVFoundation.
 //
 
-import TrimlyMediaKit
+@_spi(Trimly360Kit) import TrimlyMediaKit
 import AVFoundation
 import CoreMedia
 import Foundation

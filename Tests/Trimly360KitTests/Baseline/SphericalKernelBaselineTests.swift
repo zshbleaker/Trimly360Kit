@@ -10,7 +10,7 @@
 //
 
 #if os(macOS)
-import TrimlyMediaKit
+@_spi(Trimly360Kit) import TrimlyMediaKit
 import Foundation
 import Testing
 @testable import Trimly360Kit

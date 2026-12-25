@@ -122,6 +122,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				B10000000000000000000611 /* XCLocalSwiftPackageReference "../.." */,
+				B10000000000000000000612 /* XCRemoteSwiftPackageReference "TrimlyMediaKit" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = B10000000000000000000222 /* Products */;
@@ -281,6 +282,14 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		B10000000000000000000612 /* XCRemoteSwiftPackageReference "TrimlyMediaKit" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/zshbleaker/TrimlyMediaKit";
+			requirement = {kind = upToNextMinorVersion; minimumVersion = 1.0.0; };
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		B10000000000000000000601 /* Trimly360Kit */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -288,6 +297,7 @@
 		};
 		B10000000000000000000602 /* TrimlyMediaKit */ = {
 			isa = XCSwiftPackageProductDependency;
+			package = B10000000000000000000612 /* XCRemoteSwiftPackageReference "TrimlyMediaKit" */;
 			productName = TrimlyMediaKit;
 		};
 /* End XCSwiftPackageProductDependency section */

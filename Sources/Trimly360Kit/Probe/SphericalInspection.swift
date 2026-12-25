@@ -12,7 +12,7 @@
 //  was probed.
 //
 
-import TrimlyMediaKit
+@_spi(Trimly360Kit) import TrimlyMediaKit
 import Foundation
 
 /// What probing one file found. An immutable value that keeps no file open.

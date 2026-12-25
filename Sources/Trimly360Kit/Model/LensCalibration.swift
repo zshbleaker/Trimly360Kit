@@ -15,7 +15,7 @@
 //  and the samplers map that rect onto the whole texture of the lens.
 //
 
-import TrimlyMediaKit
+@_spi(Trimly360Kit) import TrimlyMediaKit
 import Foundation
 
 /// The projection a calibration's lenses follow. Which fields of ``Lens`` have

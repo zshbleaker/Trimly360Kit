@@ -10,8 +10,8 @@ The core upstream: https://github.com/freeKC/raw360-formats (Dart, by FreeKC). P
 and `test/`, function by function or rule by rule:
 
 - `Probe/`: the decision of what a file is (`SphericalProbe.swift`, after `raw_360_detection.dart`).
-- `Formats/`: the Insta360 trailer and calibration strings (`Insta360Trailer.swift`, `Insta360Calibration.swift`),
-  the protobuf reader (`ProtobufWireReader.swift`), the DJI camd box (`DJICamdBox.swift`), the spherical metadata
+- `Formats/`: the Insta360 calibration strings (`Insta360Calibration.swift`),
+  the DJI camd box (`DJICamdBox.swift`), the spherical metadata
   reader (`SphericalMetadata/SphericalVideoMetadataReader.swift`, after `spherical_probe.dart`) and the GoPro EAC
   geometry (`GoProEACGeometry.swift`).
 - `Model/LensCalibration.swift` (`dual_fisheye_calibration.dart`).
@@ -51,6 +51,9 @@ SOFTWARE.
 ```
 
 raw360-formats itself follows the work of the three projects below, whose notices it asks to pass on.
+
+The Insta360 trailer reader and the protobuf reader, which were here in 2.0.0, are now in
+[TrimlyMediaKit](https://github.com/zshbleaker/TrimlyMediaKit), which carries their notices.
 
 ## max2-reframe-resolve
 

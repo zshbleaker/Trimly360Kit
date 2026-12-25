@@ -17,7 +17,7 @@
 //  for what an export has to decide. Both build the same composition.
 //
 
-import TrimlyMediaKit
+@_spi(Trimly360Kit) import TrimlyMediaKit
 import AVFoundation
 import CoreImage
 import Foundation

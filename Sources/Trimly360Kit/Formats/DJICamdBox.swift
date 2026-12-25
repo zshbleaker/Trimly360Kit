@@ -21,7 +21,7 @@
 //  See THIRD_PARTY_NOTICES.md.
 //
 
-import TrimlyMediaKit
+@_spi(Trimly360Kit) import TrimlyMediaKit
 import Foundation
 
 /// What the camd box of an Osmo 360 file says.

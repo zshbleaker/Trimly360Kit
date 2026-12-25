@@ -7,7 +7,7 @@
 //  file, so the tests count and size the reads), and tolerant comparisons.
 //
 
-import TrimlyMediaKit
+@_spi(Trimly360Kit) import TrimlyMediaKit
 import Foundation
 import Testing
 @testable import Trimly360Kit

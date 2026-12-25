@@ -6,7 +6,7 @@
 //  gets, on queues of the tests' own.
 //
 
-import TrimlyMediaKit
+@_spi(Trimly360Kit) import TrimlyMediaKit
 import Foundation
 import Synchronization
 import Testing

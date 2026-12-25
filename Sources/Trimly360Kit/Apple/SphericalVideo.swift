@@ -8,7 +8,7 @@
 //  `SphericalProbeRequest`, as for a caller who does these steps by hand.
 //
 
-import TrimlyMediaKit
+@_spi(Trimly360Kit) import TrimlyMediaKit
 import AVFoundation
 import Foundation
 

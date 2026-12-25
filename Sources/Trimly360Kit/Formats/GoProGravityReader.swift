@@ -8,7 +8,7 @@
 //  through the same byte source as the other probes.
 //  Format: https://github.com/gopro/gpmf-parser/blob/main/docs/README.md
 //
-import TrimlyMediaKit
+@_spi(Trimly360Kit) import TrimlyMediaKit
 import Foundation
 
 nonisolated enum GoProGravityReader {

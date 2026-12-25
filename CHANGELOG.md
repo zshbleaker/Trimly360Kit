@@ -3,6 +3,23 @@
 All notable changes to this package are described here. It follows
 [Semantic Versioning](https://semver.org).
 
+## [2.0.1] - 2026-12-25
+
+What the same file gives now:
+
+- Probe results (layout, calibration, camera body): unchanged.
+- Telemetry (samples, clock origin, axes, fusion): unchanged.
+- Default colour and frame timing: unchanged.
+
+### Changed
+
+- `TrimlyMediaKit` is now a package of its own,
+  [zshbleaker/TrimlyMediaKit](https://github.com/zshbleaker/TrimlyMediaKit) 1.0.0, with the
+  sources and the module name it had here in 2.0.0, and this package depends on it. Add that
+  package where you imported the `TrimlyMediaKit` product from this one; the `import` lines
+  do not change. This package accepts only the 1.0.x of it, because it uses symbols that are
+  not API.
+
 ## [2.0.0] - 2026-12-25
 
 - Probe results (layout, calibration, camera body): unchanged.

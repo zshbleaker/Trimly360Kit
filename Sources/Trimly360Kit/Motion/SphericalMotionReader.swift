@@ -7,7 +7,7 @@
 //  that stitched it usually stabilized it too.
 //
 
-import TrimlyMediaKit
+@_spi(Trimly360Kit) import TrimlyMediaKit
 import Foundation
 
 /// Reads the telemetry of a raw recording: how the camera turned while it

@@ -7,7 +7,7 @@
 //  per-frame djmd attitude.
 //
 
-import TrimlyMediaKit
+@_spi(Trimly360Kit) import TrimlyMediaKit
 import Foundation
 import simd
 import Testing

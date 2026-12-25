@@ -7,7 +7,7 @@
 //  are refused; and what the camera store is given and lends.
 //
 
-import TrimlyMediaKit
+@_spi(Trimly360Kit) import TrimlyMediaKit
 import Foundation
 import Testing
 @testable import Trimly360Kit

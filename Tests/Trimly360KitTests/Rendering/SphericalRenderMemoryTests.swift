@@ -12,7 +12,7 @@
 //  capping a Mac context reproduces it exactly (`belowTheLensesNothingIsDrawn`).
 //
 
-import TrimlyMediaKit
+@_spi(Trimly360Kit) import TrimlyMediaKit
 import CoreImage
 import CoreVideo
 import Foundation
