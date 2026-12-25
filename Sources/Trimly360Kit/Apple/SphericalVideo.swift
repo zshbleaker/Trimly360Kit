@@ -30,11 +30,15 @@ import Foundation
 /// The file must not be changed while it is in use. A raw recording that can
 /// have telemetry stays open for ``loadMotion()``, until the last copy of this
 /// value is gone and no read is running. Any other file is closed when
-/// ``open(_:)`` returns. Someone who needs only the facts keeps
+/// ``open(_:keepingAsset:)`` returns. Someone who needs only the facts keeps
 /// ``inspection``, which holds no file.
 ///
-/// Security-scoped access is the caller's: start it before ``open(_:)`` and
-/// keep it until the last ``loadMotion()`` has returned.
+/// If you ask for the ``asset``, a file with a layout stays open for it too, as
+/// long as this value or the asset is in use.
+///
+/// Security-scoped access is the caller's: start it before
+/// ``open(_:keepingAsset:)`` and keep it until the last ``loadMotion()`` has
+/// returned, and while the ``asset`` is in use.
 ///
 /// ## Threads and cancellation
 ///
@@ -52,6 +56,15 @@ public nonisolated struct SphericalVideo: Sendable {
     /// What probing the file found. A value of its own: keeping it does not keep
     /// the file open.
     public let inspection: SphericalInspection
+
+    /// The asset the file was probed through, for playing it, for stills and for an
+    /// export, so that the file does not have to be opened again.
+    ///
+    /// Nil unless ``open(_:keepingAsset:)`` was told to keep it. Then there is one
+    /// exactly when ``inspection`` has a layout. It is made with
+    /// ``SphericalAssetProbe/assetOptions(pathExtension:)``, which a raw recording
+    /// needs, and has its tracks loaded. Every copy of this value has the same asset.
+    public let asset: AVURLAsset?
 
     /// The open file, kept only for a layout that can have telemetry.
     private let source: (any SphericalByteSource)?
@@ -84,49 +97,58 @@ public nonisolated struct SphericalVideo: Sendable {
     /// camera, call ``SphericalProbeRequest/inspect(reading:cameras:)`` with a
     /// store.
     ///
-    /// - Parameter url: A file URL.
+    /// - Parameters:
+    ///   - url: A file URL.
+    ///   - keepingAsset: Whether to keep the ``asset``, for a caller who goes on to
+    ///     draw the video. A file with a layout then stays open as long as the value
+    ///     or the asset is in use.
     /// - Throws: ``SphericalInputError/nonFileURL`` for any other URL;
     ///   `CancellationError`; the error of AVFoundation or of the system
     ///   (`POSIXError`) for a file that is missing, cannot be read or is no
     ///   movie.
-    public static func open(_ url: URL) async throws -> SphericalVideo {
-        try await open(url) { try LocalSphericalByteSource(url: $0) }
+    public static func open(_ url: URL, keepingAsset: Bool = false) async throws -> SphericalVideo {
+        try await open(url, keepingAsset: keepingAsset) { try LocalSphericalByteSource(url: $0) }
     }
 
     /// `makeSource` opens the file's bytes. It is called at most once, on the
     /// queue for blocking reads, and only when the bytes are needed.
     static func open(
-        _ url: URL, makeSource: @escaping @Sendable (URL) throws -> any SphericalByteSource
+        _ url: URL, keepingAsset: Bool = false, makeSource: @escaping @Sendable (URL) throws -> any SphericalByteSource
     ) async throws -> SphericalVideo {
         guard url.isFileURL else { throw SphericalInputError.nonFileURL }
         try Task.checkCancellation()
         let pathExtension = url.pathExtension
         guard SphericalAssetProbe.mayBeSpherical(pathExtension: pathExtension) else {
-            return SphericalVideo(inspection: SphericalInspection(skipped: .unsupportedExtension), source: nil)
+            return SphericalVideo(inspection: SphericalInspection(skipped: .unsupportedExtension), asset: nil, source: nil)
         }
-        guard let request = try await request(for: url, pathExtension: pathExtension) else {
+        guard let (request, asset) = try await request(for: url, pathExtension: pathExtension, keepingAsset: keepingAsset) else {
             // The extension passed, so only the tracks can be missing.
-            return SphericalVideo(inspection: SphericalInspection(skipped: .noVideoTrack), source: nil)
+            return SphericalVideo(inspection: SphericalInspection(skipped: .noVideoTrack), asset: nil, source: nil)
         }
         if let inspection = try request.inspectWithoutReading() {
-            return SphericalVideo(inspection: inspection, source: nil)
+            return SphericalVideo(inspection: inspection, asset: inspection.layout.flatMap { _ in asset }, source: nil)
         }
         return try await BlockingReads.shared.run {
             let source = try makeSource(url)
             let inspection = try request.inspect(reading: source)
             let mayHaveMotion = inspection.layout.map(SphericalMotionReader.mayHaveMotion) ?? false
-            return SphericalVideo(inspection: inspection, source: mayHaveMotion ? source : nil)
+            return SphericalVideo(
+                inspection: inspection, asset: inspection.layout.flatMap { _ in asset }, source: mayHaveMotion ? source : nil
+            )
         }
     }
 
     /// The request of the asset probe. AVFoundation has errors of its own for a
     /// cancelled load, or finishes it; a caller sees only `CancellationError`.
-    private static func request(for url: URL, pathExtension: String) async throws -> SphericalProbeRequest? {
+    /// Unless the asset is kept it ends here, and with it its hold on the file.
+    private static func request(
+        for url: URL, pathExtension: String, keepingAsset: Bool
+    ) async throws -> (request: SphericalProbeRequest, asset: AVURLAsset?)? {
         let asset = AVURLAsset(url: url, options: SphericalAssetProbe.assetOptions(pathExtension: pathExtension))
         do {
             let request = try await SphericalAssetProbe.request(for: asset, pathExtension: pathExtension)
             try Task.checkCancellation()
-            return request
+            return request.map { ($0, keepingAsset ? asset : nil) }
         } catch {
             try Task.checkCancellation()
             throw error

@@ -195,6 +195,69 @@ struct SphericalVideoTests {
         #expect(video.inspection.layout != nil)
     }
 
+    // MARK: - The kept asset
+
+    private static let withALayout: [(data: Data, pathExtension: String)] = [
+        (PlayableMovie.insta360(), "insv"), (PlayableMovie.dji(), "OSV"), (PlayableMovie.goPro(), "360"),
+        (PlayableMovie.stitched(PlayableMovie.declaration("equi")), "mov"),
+        (PlayableMovie.stitched(M.sv3dEquirectangular()), "mp4"),
+    ]
+
+    @Test func theKeptAssetIsTheProbedOne() async throws {
+        for (data, pathExtension) in Self.withALayout {
+            let file = try TemporaryFile(data, extension: pathExtension)
+            let video = try await SphericalVideo.open(file.url, keepingAsset: true)
+            let asset = try #require(video.asset)
+            #expect(asset.url == file.url)
+            // The tracks are there without loading them again.
+            guard case let .loaded(tracks) = asset.status(of: .tracks) else {
+                Issue.record("\(pathExtension): the tracks are not loaded")
+                continue
+            }
+            #expect(tracks.map(\.trackID) == video.inspection.request?.videoTracks.map(\.id))
+            let copy = video
+            #expect(copy.asset === asset)
+        }
+    }
+
+    @Test func theAssetIsKeptOnlyWhenAskedFor() async throws {
+        for (data, pathExtension) in Self.withALayout {
+            let file = try TemporaryFile(data, extension: pathExtension)
+            let video = try await SphericalVideo.open(file.url)
+            #expect(video.inspection.layout != nil && video.asset == nil)
+        }
+    }
+
+    @Test func withoutALayoutNoAssetIsKept() async throws {
+        #expect(try await SphericalVideo.open(URL(fileURLWithPath: "/nonexistent/movie.mkv"), keepingAsset: true).asset == nil)
+        for (data, pathExtension) in [
+            (PlayableMovie.file([]), "mp4"), (PlayableMovie.stitched(), "mp4"), (PlayableMovie.stitched(), "osv"),
+            (PlayableMovie.stitched(PlayableMovie.declaration("equi", packing: "side")), "mov"),
+        ] {
+            let file = try TemporaryFile(data, extension: pathExtension)
+            let video = try await SphericalVideo.open(file.url, keepingAsset: true)
+            #expect(video.inspection.layout == nil && video.asset == nil)
+            // The value is still held, and does not keep the file open.
+            #expect(try await settles { try file.openDescriptors() == 0 })
+            withExtendedLifetime(video) {}
+        }
+    }
+
+    /// The asset alone holds the file, also after the video is gone.
+    @Test(arguments: ["mp4", "insv"])
+    func aKeptAssetKeepsTheFileOpen(_ pathExtension: String) async throws {
+        let data = pathExtension == "insv" ? PlayableMovie.insta360() : PlayableMovie.stitched(M.sv3dEquirectangular())
+        let file = try TemporaryFile(data, extension: pathExtension)
+        var video: SphericalVideo? = try await SphericalVideo.open(file.url, keepingAsset: true)
+        var asset = video?.asset
+        #expect(try file.openDescriptors() > 0)
+        video = nil
+        #expect(try await asset?.load(.tracks).isEmpty == false)
+        #expect(try file.openDescriptors() > 0)
+        asset = nil
+        #expect(try await settles { try file.openDescriptors() == 0 })
+    }
+
     // MARK: - Errors
 
     @Test func theErrorsOfTheSourceComeThrough() async throws {
