@@ -31,21 +31,21 @@ struct BlockingReadsTests {
 
     @Test func noMoreAtOnceThanTheWidth() async throws {
         let reads = BlockingReads(width: 2)
-        let running = Mutex((now: 0, most: 0))
+        let running = Running()
         try await withThrowingTaskGroup { group in
             for _ in 0..<12 {
                 group.addTask {
                     try await reads.run {
-                        running.withLock { $0.now += 1; $0.most = max($0.most, $0.now) }
+                        running.counts.withLock { $0.now += 1; $0.most = max($0.most, $0.now) }
                         Thread.sleep(forTimeInterval: 0.005)
-                        running.withLock { $0.now -= 1 }
+                        running.counts.withLock { $0.now -= 1 }
                     }
                 }
             }
             try await group.waitForAll()
         }
-        #expect(running.withLock { $0.now } == 0)
-        #expect((1...2).contains(running.withLock { $0.most }))
+        #expect(running.counts.withLock { $0.now } == 0)
+        #expect((1...2).contains(running.counts.withLock { $0.most }))
         #expect(BlockingReads.shared.queue.maxConcurrentOperationCount == 2)
     }
 
@@ -69,17 +69,17 @@ struct BlockingReadsTests {
         let reads = BlockingReads(width: 1)
         let gate = GatedSource.Gate()
         gate.close()
-        let ended = Atomic(false)
+        let ended = Flag()
         try await withThrowingTaskGroup { group in
             group.addTask {
                 await #expect(throws: CancellationError.self) {
                     try await reads.run {
                         gate.pass()
-                        ended.store(true, ordering: .relaxed)
+                        ended.value.store(true, ordering: .relaxed)
                         if fails { throw POSIXError(.EIO) }
                     }
                 }
-                let hasEnded = ended.load(ordering: .relaxed)
+                let hasEnded = ended.value.load(ordering: .relaxed)
                 #expect(hasEnded)
             }
             #expect(try await settles { gate.isWaiting })
@@ -88,6 +88,17 @@ struct BlockingReadsTests {
             try await group.waitForAll()
         }
     }
+}
+
+// Classes, because Swift 6.3 refuses a task group whose tasks capture a local
+// `Mutex` or `Atomic`.
+
+private nonisolated final class Running: Sendable {
+    let counts = Mutex((now: 0, most: 0))
+}
+
+private nonisolated final class Flag: Sendable {
+    let value = Atomic(false)
 }
 
 /// Counts the reads that come from the library's queue, and any others.

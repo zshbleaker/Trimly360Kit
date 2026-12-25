@@ -169,14 +169,14 @@ struct RenderingFactsAPITests {
 
     @Test func oneAtATime() async throws {
         let gate = SphericalDecodeGate(limit: 1)
-        let running = Mutex(0)
+        let running = Running()
         try await withThrowingTaskGroup(of: Void.self) { group in
             for _ in 0..<4 {
                 group.addTask {
                     try await gate.withPermit {
-                        #expect(running.withLock { $0 += 1; return $0 } == 1)
+                        #expect(running.count.withLock { $0 += 1; return $0 } == 1)
                         await Task.yield()
-                        running.withLock { $0 -= 1 }
+                        running.count.withLock { $0 -= 1 }
                     }
                 }
             }
@@ -192,4 +192,9 @@ struct RenderingFactsAPITests {
         }
         SphericalLog.setSink(nil)
     }
+}
+
+/// In a class, because Swift 6.3 refuses a task group whose tasks capture a local `Mutex`.
+private nonisolated final class Running: Sendable {
+    let count = Mutex(0)
 }
