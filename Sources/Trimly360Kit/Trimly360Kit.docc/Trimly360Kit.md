@@ -75,6 +75,9 @@ func frontThumbnail(of url: URL) async throws -> CGImage? {
 
 - ``SphericalComposition``
 - ``SphericalRenderSpec``
+- ``SphericalExportMode``
+- ``ReframedAspect``
+- ``ReframedResolution``
 - ``SphericalRenderConfiguration``
 - ``SphericalStillComposition``
 - ``SphericalPreviewPresenter``

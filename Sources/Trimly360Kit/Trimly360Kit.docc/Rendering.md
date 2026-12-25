@@ -20,8 +20,17 @@ So `process` works at the size of the output and never sees its tags.
 ## An export
 
 A ``SphericalRenderSpec`` says what is written: the layout, the path of the view, the
-``SphericalExportMode``, the stabilization and the telemetry for it. Hand it over
-whole, and the composition is made for it, supersampled:
+``SphericalExportMode``, the stabilization and the telemetry for it.
+
+A reframed mode has a shape, ``ReframedAspect``, and may have a resolution,
+``ReframedResolution``. Both can be any within their bounds, such as 4:5 at a long
+edge of 1350, and which ones you offer is your list. A frame keeps the vertical
+extent that the view has in 16:9: a narrower one is its centre, a wider one shows
+more to both sides. Without a resolution,
+``SphericalExportMode/resolvingResolution(sphereWidth:among:)`` chooses the one
+that suits the source.
+
+Hand the spec over whole, and the composition is made for it, supersampled:
 
 ```swift
 /// What an export writes, and the colour of its frames, which the settings of the
