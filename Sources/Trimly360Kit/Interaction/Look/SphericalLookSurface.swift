@@ -34,9 +34,10 @@ extension View {
     ///     changes.
     ///   - session: Holds the running gesture.
     ///   - context: What the gesture turns, and who stores the result.
-    ///   - cropWidth: The part of a 16:9 picture's width this view shows:
-    ///     ``SphericalExportMode/viewportTangentScale`` for a narrower frame that
-    ///     shows its centre, else 1.
+    ///   - cropWidth: The width of the picture this view shows against a 16:9
+    ///     picture of the same height:
+    ///     ``SphericalExportMode/viewportTangentScale`` for a reframe of another
+    ///     shape, else 1.
     ///   - onHoldChanged: If given, a long press is recognised as well and reported
     ///     here when it begins and ends. It does not turn the picture.
     public func sphericalLookGestures(

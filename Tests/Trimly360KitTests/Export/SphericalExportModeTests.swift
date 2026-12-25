@@ -19,7 +19,6 @@ struct SphericalExportModeTests {
         #expect(ReframedAspect.landscape16x9.ratio == 16.0 / 9)
         #expect(ReframedAspect.portrait9x16.ratio == 9.0 / 16)
         #expect(ReframedAspect.square.ratio == 1)
-        #expect(ReframedAspect.allCases.count == 3)
     }
 
     @Test("a reframe puts the caller's limit on the long edge and keeps the size even")
@@ -195,18 +194,22 @@ struct SphericalExportModeTests {
             == SphericalExportMode.reframed(aspect: .portrait9x16).viewportTangentScale)
     }
 
+    private func matching(aspect: ReframedAspect, sphereWidth: Int) -> ReframedResolution? {
+        .matching(aspect: aspect, sphereWidth: sphereWidth, among: [.hd1080, .qhd1440, .uhd2160])
+    }
+
     @Test("the matching resolution is the smallest that holds the sphere's pixels per degree at the default view")
     func matchingResolution() {
         // 8K sphere ≈ 1222 px/rad: 1080p's 960 is short, 1440p's 1280 holds it.
-        #expect(ReframedResolution.matching(aspect: .landscape16x9, sphereWidth: 7680) == .qhd1440)
+        #expect(matching(aspect: .landscape16x9, sphereWidth: 7680) == .qhd1440)
         // GoPro MAX 5376 (856) and a 5.7K sphere (917) fit 1080p (960).
-        #expect(ReframedResolution.matching(aspect: .landscape16x9, sphereWidth: 5376) == .hd1080)
-        #expect(ReframedResolution.matching(aspect: .landscape16x9, sphereWidth: 5760) == .hd1080)
+        #expect(matching(aspect: .landscape16x9, sphereWidth: 5376) == .hd1080)
+        #expect(matching(aspect: .landscape16x9, sphereWidth: 5760) == .hd1080)
         // A 9:16 frame keeps the preview's vertical extent over its long edge:
         // 1080 × 1920 already holds an 8K sphere's detail.
-        #expect(ReframedResolution.matching(aspect: .portrait9x16, sphereWidth: 7680) == .hd1080)
-        #expect(ReframedResolution.matching(aspect: .landscape16x9, sphereWidth: 16_000) == .uhd2160, "none holds it: the largest")
-        #expect(ReframedResolution.matching(aspect: .landscape16x9, sphereWidth: 0) == .uhd2160, "unknown: 4K")
+        #expect(matching(aspect: .portrait9x16, sphereWidth: 7680) == .hd1080)
+        #expect(matching(aspect: .landscape16x9, sphereWidth: 16_000) == .uhd2160, "none holds it: the largest")
+        #expect(matching(aspect: .landscape16x9, sphereWidth: 0) == .uhd2160, "unknown: 4K")
     }
 
     @Test("resolving fills only a reframe the user left to the source")

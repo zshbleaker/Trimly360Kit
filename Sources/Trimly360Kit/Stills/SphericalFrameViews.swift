@@ -15,17 +15,16 @@ import Foundation
 public nonisolated enum SphericalFrameViews: Hashable, Sendable {
     /// One view, in a 16:9 frame.
     case fixed(SphericalView)
-    /// The centre of a 16:9 view in a frame of another shape, with the same
-    /// vertical extent.
+    /// A 16:9 view in a frame of another shape, with the same vertical extent:
+    /// its centre in a narrower frame, more to both sides in a wider one.
     case viewport(SphericalView, aspect: ReframedAspect)
     /// A path, read at each frame's time on the source's clock, in a 16:9 frame.
     case path(SphericalViewPath)
     /// The view of whichever clip owns each frame's time, in a 16:9 frame.
     case timeline(SphericalViewTimeline<UUID>)
     /// One view in a square frame at its own horizontal field of view, for
-    /// recognising what is in it (``SphericalView/analysisDirections``). A 16:9
-    /// frame of a 100° view reaches ±34° up and down at its centre and ±23° at
-    /// its edges; a square one reaches ±50°.
+    /// recognising what is in it. A 16:9 frame of a 100° view reaches ±34° up and
+    /// down at its centre and ±23° at its edges; a square one reaches ±50°.
     case square(SphericalView)
     /// Several views of each frame, side by side in one picture, each in a
     /// tile of its own: one decode for all of them.

@@ -86,6 +86,38 @@ struct ViewportProjectionTests {
         }
     }
 
+    @Test("a frame wider than 16:9 only shows more: up to 4:1 nothing folds, narrows on a zoom-out or wraps round")
+    func widerFrames() throws {
+        let grid = stride(from: -1.0, through: 1.0, by: 0.125)
+        for (width, height) in [(2, 1), (239, 100), (32, 9), (4, 1)] {
+            let aspect = try #require(ReframedAspect(width: width, height: height))
+            var previous: [Double] = []
+            for step in 0...540 {
+                let zoom = 30 + Double(step) * 0.5
+                let narrow = ViewportProjection(zoomDegrees: zoom)
+                let wide = narrow.scalingHalfWidth(by: aspect.viewportTangentScale)
+                // Further out on the plane is further off the axis, all the way
+                // to the edge, so no direction is shown twice.
+                let across = stride(from: 0.0, through: 1.0, by: 0.05).map {
+                    offAxisDegrees(wide.ray(x: $0 * wide.halfWidth, y: 0))
+                }
+                #expect(zip(across, across.dropFirst()).allSatisfy { $1 > $0 }, "\(aspect.rawValue), zoom \(zoom)")
+                #expect(wide.horizontalFOVDegrees > narrow.horizontalFOVDegrees && wide.horizontalFOVDegrees < 360,
+                        "\(aspect.rawValue), zoom \(zoom)")
+                let angles = grid.flatMap { v in
+                    grid.map { u in
+                        offAxisDegrees(wide.ray(x: u * wide.halfWidth, y: v * wide.halfWidth / aspect.ratio))
+                    }
+                }
+                #expect(angles.allSatisfy { $0.isFinite && $0 < 180 }, "\(aspect.rawValue), zoom \(zoom)")
+                if !previous.isEmpty {
+                    #expect(zip(previous, angles).allSatisfy { $1 >= $0 - 1e-9 }, "\(aspect.rawValue), zoom \(zoom)")
+                }
+                previous = angles
+            }
+        }
+    }
+
     @Test("the surface is a cylinder where a scene is framed and rounds into a sphere only towards the planet")
     func sphericityRisesLate() {
         var previous = ViewportProjection(zoomDegrees: 30).sphericity

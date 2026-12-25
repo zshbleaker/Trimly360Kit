@@ -102,8 +102,9 @@ nonisolated struct ViewportProjection: Hashable, Sendable {
     private static let sphericityEaseExponent = 2.0
 
     /// The same projection with the plane's half width scaled by `scale` —
-    /// the centre of this picture in a narrower frame. A scale that is not a
-    /// positive number leaves it as it is.
+    /// this picture in a frame of another shape: below 1 its centre in a
+    /// narrower one, above 1 more to both sides in a wider one. A scale that is
+    /// not a positive number leaves it as it is.
     func scalingHalfWidth(by scale: Double) -> ViewportProjection {
         guard scale > 0, scale.isFinite, scale != 1 else { return self }
         return ViewportProjection(xi: xi, halfWidth: halfWidth * scale, sphericity: sphericity)
