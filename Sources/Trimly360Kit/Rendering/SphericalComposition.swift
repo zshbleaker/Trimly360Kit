@@ -208,7 +208,7 @@ public nonisolated enum SphericalComposition {
     public static func videoComposition(
         for playable: AVAsset,
         layout: SphericalLayout,
-        liveView: LiveSphericalView,
+        liveView: any SphericalViewSource,
         equirectangular: Bool = false,
         viewportTangentScale: Double = 1,
         atlas: SphericalViewAtlas? = nil,
@@ -282,7 +282,7 @@ public nonisolated enum SphericalComposition {
     private static func compose<Context: Sendable>(
         _ playable: AVAsset,
         layout: SphericalLayout,
-        liveView: LiveSphericalView,
+        liveView: any SphericalViewSource,
         equirectangular: Bool,
         viewportTangentScale: Double,
         atlas: SphericalViewAtlas? = nil,
@@ -311,7 +311,7 @@ public nonisolated enum SphericalComposition {
             timeRange: CMTimeRange(start: .zero, duration: duration),
             textureTrackIDs: textureIDs,
             parameters: parameters,
-            liveView: liveView,
+            view: liveView,
             outputsEquirectangular: equirectangular,
             viewportTangentScale: viewportTangentScale,
             atlas: equirectangular ? nil : atlas,

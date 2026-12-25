@@ -45,7 +45,7 @@ import Foundation
 // `effective`, `motionCorrection` and the counters) is read and written only
 // through `locked { }`, i.e. while the one `lock` is held — the compositor
 // thread and the main actor share this box under it; nothing else is stored.
-public nonisolated final class LiveSphericalView: @unchecked Sendable {
+public nonisolated final class LiveSphericalView: SphericalShownViewRecorder, @unchecked Sendable {
     /// The timeline of clips the view is read from.
     public typealias Timeline = SphericalViewTimeline<UUID>
 

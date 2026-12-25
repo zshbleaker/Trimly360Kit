@@ -35,6 +35,21 @@ func look(_ view: LiveSphericalView, to direction: SphericalView, at seconds: Do
 }
 ```
 
+Any other ``SphericalViewSource`` will do as well, for a view that comes from
+somewhere else:
+
+```swift
+/// Turns once round the horizon, whoever asks.
+struct Turntable: SphericalViewSource {
+    let secondsPerTurn: Double
+    var motion: SphericalMotionCorrection? { nil }
+
+    func view(at seconds: Double) -> SphericalView {
+        SphericalView(yawDegrees: seconds / secondsPerTurn * 360)
+    }
+}
+```
+
 ## A preview that follows the finger
 
 `AVPlayer` asks a compositor for a frame about a quarter of a second before it

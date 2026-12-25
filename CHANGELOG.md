@@ -16,6 +16,14 @@ What the same file gives now:
 - `SphericalProbe.VideoTrack` is now `SphericalVideoTrack`, with the same members
   and the same encoded form: rename it where you write it.
 - `SphericalProbe` is no longer public. The track type was all a caller could use of it.
+- `SphericalPreviewSource.liveView` is `any SphericalViewSource`. Keep the
+  `LiveSphericalView` you made if you change it.
+
+### Added
+
+- `SphericalViewSource`: a view and what steadies it, for each time. It is all that a
+  composition and a preview ask of a view, so a type of your own can say where the
+  picture looks. `LiveSphericalView` conforms, and is still the one that records a drag.
 
 ## [2.0.1] - 2026-12-25
 

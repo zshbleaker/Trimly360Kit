@@ -10,7 +10,7 @@
 //  finger). A drag redraws the frame on screen at the display's rate, playing
 //  or paused; nothing is recomposed for it. A drag while playing is a
 //  recording, and this is where it is recorded: each frame with the view it
-//  was drawn through (`LiveSphericalView.recordShown`) — what was recorded is
+//  was drawn through (`SphericalShownViewRecorder`) — what was recorded is
 //  what was on screen, never a frame composed ahead and dropped.
 //
 //  The layer sits over the `AVPlayerLayer`, the same frame, and is hidden
@@ -37,12 +37,21 @@ public struct SphericalPreviewSource {
     /// The frames that wait to be drawn.
     public let frames: SphericalPreviewFrames
     /// The view they are drawn through.
-    public let liveView: LiveSphericalView
+    public let liveView: any SphericalViewSource
+    /// The same view, if it records what it is told was shown.
+    let recorder: (any SphericalShownViewRecorder)?
 
-    /// The two objects the composition was made with.
-    public init(frames: SphericalPreviewFrames, liveView: LiveSphericalView) {
+    /// The two objects the composition was made with. A drag while playing is recorded
+    /// by a ``LiveSphericalView``; any other source is only shown.
+    public init(frames: SphericalPreviewFrames, liveView: any SphericalViewSource) {
         self.frames = frames
         self.liveView = liveView
+        recorder = liveView as? any SphericalShownViewRecorder
+    }
+
+    /// What the frame of `seconds` is drawn with now, and the recording it belongs to.
+    func state(at seconds: Double) -> (view: SphericalView, motion: SphericalMotionCorrection?, recordingID: Int?) {
+        recorder?.previewState(at: seconds) ?? (liveView.view(at: seconds).normalized, liveView.motion, nil)
     }
 }
 
@@ -389,7 +398,7 @@ public final class SphericalPreviewPresenter {
               source.frames.isDisplay(self), source.frames.defersToDisplay else { return false }
         let size = SphericalPreviewRenderer.renderSize(forPixelWidth: pixelWidth)
         let seconds = current.frame.seconds
-        let (view, motion, recordingID) = source.liveView.previewState(at: seconds)
+        let (view, motion, recordingID) = source.state(at: seconds)
         let key = DrawKey(sequence: current.sequence, view: view, motion: motion, width: size.width, height: size.height)
         guard key != displayed else { return false }
         // One draw at a time: a refresh that finds the last one still running
@@ -429,7 +438,7 @@ public final class SphericalPreviewPresenter {
             #endif
             show()
             if let recordingID {
-                source.liveView.recordShown(key.view, at: seconds, recordingID: recordingID)
+                source.recorder?.recordShown(key.view, at: seconds, recordingID: recordingID)
             }
         } else {
             consecutiveDrawFailures += 1

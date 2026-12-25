@@ -7,7 +7,7 @@
 //  image, and a raw 360° recording needs two lens tracks at once, so these
 //  files get their own compositor: it takes the frames of the instruction's
 //  tracks, stitches them with `SphericalKernel` through the view the
-//  instruction's `LiveSphericalView` holds at that time, runs the caller's
+//  instruction's `SphericalViewSource` has at that time, runs the caller's
 //  own step on the picture if there is one (`SphericalRenderConfiguration`),
 //  and renders into the output buffer tagged as the composition declares.
 //
@@ -77,12 +77,12 @@ nonisolated final class SphericalInstruction: NSObject, AVVideoCompositionInstru
     /// One track per kernel texture, in the kernel's order (a side-by-side
     /// track twice).
     let textureTrackIDs: [CMPersistentTrackID]
-    let liveView: LiveSphericalView
+    let view: any SphericalViewSource
     /// Whole sphere, or the viewport of the view at each time.
     let outputsEquirectangular: Bool
     /// Several fixed views, each in its own tile of the output, from one
     /// decode of the lens frames; nil renders
-    /// the one view of `liveView`.
+    /// the one view of `view`.
     let atlas: SphericalViewAtlas?
     /// The stitch, the caller's step and the output's colour tags.
     let recipe: SphericalFrameRecipe
@@ -95,7 +95,7 @@ nonisolated final class SphericalInstruction: NSObject, AVVideoCompositionInstru
         timeRange: CMTimeRange,
         textureTrackIDs: [CMPersistentTrackID],
         parameters: SphericalKernelParameters,
-        liveView: LiveSphericalView,
+        view: any SphericalViewSource,
         outputsEquirectangular: Bool,
         viewportTangentScale: Double = 1,
         atlas: SphericalViewAtlas? = nil,
@@ -106,7 +106,7 @@ nonisolated final class SphericalInstruction: NSObject, AVVideoCompositionInstru
     ) {
         self.timeRange = timeRange
         self.textureTrackIDs = textureTrackIDs
-        self.liveView = liveView
+        self.view = view
         self.outputsEquirectangular = outputsEquirectangular
         self.atlas = atlas
         self.exportTimeRange = exportTimeRange
@@ -288,7 +288,7 @@ nonisolated class SphericalCompositor: NSObject, AVVideoCompositing, @unchecked 
         }
         if let atlas = instruction.atlas {
             do {
-                try instruction.recipe.render(lenses, atlas: atlas, at: seconds, motion: instruction.liveView.motion, into: output)
+                try instruction.recipe.render(lenses, atlas: atlas, at: seconds, motion: instruction.view.motion, into: output)
                 request.finish(withComposedVideoFrame: output)
             } catch {
                 fail(request, error, at: seconds)
@@ -297,7 +297,7 @@ nonisolated class SphericalCompositor: NSObject, AVVideoCompositing, @unchecked 
         }
         let wholeSphere = instruction.outputsEquirectangular || surroundsViewer
         if instruction.previewFrames != nil { SphericalPreviewFrames.markWholeSphere(surroundsViewer, output) }
-        let viewportView = wholeSphere ? SphericalView() : instruction.liveView.view(at: seconds)
+        let viewportView = wholeSphere ? SphericalView() : instruction.view.view(at: seconds).normalized
         let projection: SphericalOutputProjection = wholeSphere
             ? .equirectangular
             : instruction.recipe.viewport(viewportView)
@@ -308,7 +308,7 @@ nonisolated class SphericalCompositor: NSObject, AVVideoCompositing, @unchecked 
         #endif
         do {
             try instruction.recipe.render(
-                lenses, through: projection, at: seconds, motion: instruction.liveView.motion,
+                lenses, through: projection, at: seconds, motion: instruction.view.motion,
                 tvPreview: tvPreview, into: output
             )
             #if os(tvOS)

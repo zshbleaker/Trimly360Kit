@@ -36,6 +36,16 @@ func previewAndThumbnail(
     return (item, view, thumbnail)
 }
 
+/// Turns once round the horizon, whoever asks.
+struct Turntable: SphericalViewSource {
+    let secondsPerTurn: Double
+    var motion: SphericalMotionCorrection? { nil }
+
+    func view(at seconds: Double) -> SphericalView {
+        SphericalView(yawDegrees: seconds / secondsPerTurn * 360)
+    }
+}
+
 // MARK: - What it gives
 
 @Suite(.enabled(if: canStitch, "This machine has no GPU that runs the stitch kernels."))
@@ -68,6 +78,27 @@ struct RenderingAPITests {
             #expect(thumbnail.width == 512 && thumbnail.height == 288)
             let small = try middle(of: thumbnail)
             #expect(isClose(small, front), "thumbnail \(small), painted \(front)")
+        }
+    }
+
+    @Test func aViewOfTheCallersOwn() async throws {
+        let video = PaintedVideo.sphere
+        let layout = try video.layout()
+        try await video.withAsset { asset in
+            let playable = try await SphericalComposition.playableAsset(from: asset, layout: layout)
+            let table = Turntable(secondsPerTurn: 0.4)
+            let generator = AVAssetImageGenerator(asset: playable)
+            generator.videoComposition = try await SphericalComposition.videoComposition(
+                for: playable, layout: layout, liveView: table, renderSize: CGSize(width: 320, height: 180)
+            )
+            generator.requestedTimeToleranceBefore = .zero
+            generator.requestedTimeToleranceAfter = .zero
+            for frame in 0..<3 {
+                let time = CMTime(value: CMTimeValue(frame), timescale: 30)
+                let shown = try middle(of: try await generator.image(at: time).image)
+                let expected = try video.colour(at: SphericalView(yawDegrees: Double(frame) * 30), layout: layout)
+                #expect(isClose(shown, expected), "frame \(frame): shows \(shown), painted \(expected)")
+            }
         }
     }
 

@@ -69,6 +69,7 @@ func frontThumbnail(of url: URL) async throws -> CGImage? {
 - ``SphericalView``
 - ``SphericalViewPath``
 - ``SphericalViewTimeline``
+- ``SphericalViewSource``
 - ``LiveSphericalView``
 
 ### Drawing

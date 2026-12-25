@@ -58,9 +58,10 @@ struct SphericalRenderSpecCompositionTests {
             timeRange = instruction.timeRange
             textureTracks = instruction.textureTrackIDs
             requiredTracks = instruction.uniqueTrackIDs
-            timeline = instruction.liveView.timeline
-            draft = instruction.liveView.draft
-            motion = instruction.liveView.motion
+            let view = try #require(instruction.view as? LiveSphericalView)
+            timeline = view.timeline
+            draft = view.draft
+            motion = view.motion
             isWholeSphere = instruction.outputsEquirectangular
             atlas = instruction.atlas
             exportTimeRange = instruction.exportTimeRange

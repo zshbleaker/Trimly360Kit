@@ -54,7 +54,7 @@ struct SphericalDeferredPreviewTests {
 
     /// A two-lens pattern movie and its preview composition, reading
     /// `liveView` and leaving lens frames in `frames`.
-    private func stitch(frameCount: Int = 3, liveView: LiveSphericalView, frames: SphericalPreviewFrames) async throws -> Stitch {
+    private func stitch(frameCount: Int = 3, liveView: any SphericalViewSource, frames: SphericalPreviewFrames) async throws -> Stitch {
         let (calibration, textures) = try await PatternFrames.leveledX3LensPair()
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("spherical-deferred-\(UUID().uuidString).mov")
         try await SphericalPatternMovie.write(textures, frameCounts: [frameCount, frameCount], to: url)
@@ -330,6 +330,38 @@ struct SphericalDeferredPreviewTests {
         #expect(!frames.isPresenting)
     }
 
+    /// Looks somewhere, out of range, and is no `LiveSphericalView`.
+    private struct OwnView: SphericalViewSource {
+        var motion: SphericalMotionCorrection? { nil }
+        func view(at seconds: Double) -> SphericalView { SphericalView(yawDegrees: 400, fovDegrees: .nan) }
+    }
+
+    @Test("a view of the caller's own is drawn, normalized, and records nothing", .stitchesOnGPU, .timeLimit(.minutes(1)))
+    func ownView() async throws {
+        let frames = SphericalPreviewFrames()
+        let renderer = ControlledPreviewRenderer()
+        let presenter = SphericalPreviewPresenter(renderer: renderer)
+        let stitch = try await stitch(frameCount: 3, liveView: OwnView(), frames: frames)
+        defer { try? FileManager.default.removeItem(at: stitch.url) }
+        let item = AVPlayerItem(asset: stitch.playable)
+        item.videoComposition = stitch.composition
+        item.add(SphericalPreviewOutput.make())
+        let player = AVPlayer(playerItem: item)
+        let source = SphericalPreviewSource(frames: frames, liveView: OwnView())
+        #expect(source.recorder == nil && source.state(at: 0).recordingID == nil)
+        presenter.attach(player: player, source: source) { _, _ in nil }
+        defer { presenter.detach() }
+        while renderer.attempts == 0 {
+            presenter.refresh(at: CACurrentMediaTime())
+            try await Task.sleep(for: .milliseconds(4))
+        }
+        #expect(renderer.view == SphericalView(yawDegrees: 40))
+        renderer.complete(true)
+        while presenter.drawnFrames == 0 { try await Task.sleep(for: .milliseconds(4)) }
+        // The view did not change, so there is nothing more to draw.
+        #expect(!presenter.refresh(at: CACurrentMediaTime()) && renderer.attempts == 1)
+    }
+
     enum DrawOutcome: CaseIterable {
         case retry, fallback, replacedRecording
     }
@@ -406,6 +438,7 @@ struct SphericalDeferredPreviewTests {
 private final class ControlledPreviewRenderer: SphericalPreviewRendering {
     private(set) var attempts = 0
     private(set) var seconds = 0.0
+    private(set) var view: SphericalView?
     private var picture: SphericalPreviewPicture?
     private var completion: (@Sendable (SphericalPreviewPicture?) -> Void)?
 
@@ -416,6 +449,7 @@ private final class ControlledPreviewRenderer: SphericalPreviewRendering {
     ) {
         attempts += 1
         seconds = frame.seconds
+        self.view = view
         picture = frame.lenses.compactMap { $0 }.first.map { SphericalPreviewPicture(pixelBuffer: $0) }
         self.completion = completion
     }
