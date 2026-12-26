@@ -94,8 +94,7 @@ public nonisolated enum SphericalVideoMetadataWriter {
     /// lost them.
     ///
     /// An `st3d` or `sv3d` box that is already there is kept and the one in
-    /// `tags` left out. The V1 box is added without looking for one: pass nil for
-    /// it if the track still has its own.
+    /// `tags` left out. An existing V1 UUID is also preserved.
     ///
     /// - Parameters:
     ///   - tags: What ``SphericalVideoMetadataReader/readTags(_:)`` found in the
@@ -105,6 +104,13 @@ public nonisolated enum SphericalVideoMetadataWriter {
     /// - Throws: ``MP4WriteError``.
     public static func restoring(_ tags: SphericalVideoTags, toMoovBox moovBox: Data) throws -> Data {
         try applying(tags, toMoovBox: moovBox, rejectTagged: false)
+    }
+
+    /// For MP4Container.rewriteTail, skip writing when all tags are present.
+    public static func restoringMissing(_ tags: SphericalVideoTags, toMoovBox box: Data) throws -> Data? {
+        guard tags.stereo != nil || tags.projection != nil || tags.legacy != nil else { return nil }
+        let result = try restoring(tags, toMoovBox: box)
+        return result.count == box.count ? nil : result
     }
 
     private static func applying(
@@ -144,7 +150,11 @@ public nonisolated enum SphericalVideoMetadataWriter {
             case "trak":
                 let before = injected
                 let track = try rewrite(body, tags: tags, rejectTagged: rejectTagged, injected: &injected)
-                newBody = injected > before ? track + (tags.legacy.map { [UInt8]($0) } ?? []) : track
+                let needsLegacy = injected > before && tags.legacy != nil &&
+                    !MP4Bytes.boxes(body, start: 0, end: body.count).contains {
+                        $0.type == "uuid" && SphericalVideoMetadataReader.isSphericalV1(body, $0)
+                    }
+                newBody = needsLegacy ? track + (tags.legacy.map { [UInt8]($0) } ?? []) : track
             case "mdia", "minf", "stbl":
                 newBody = try rewrite(body, tags: tags, rejectTagged: rejectTagged, injected: &injected)
             case "stsd":

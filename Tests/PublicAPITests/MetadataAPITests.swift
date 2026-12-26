@@ -32,6 +32,10 @@ struct MetadataAPITests {
         #expect(tags.projection != nil && tags.legacy == nil)
         let kept = SphericalVideoTags(stereo: tags.stereo, projection: tags.projection)
         #expect(try head + SphericalVideoMetadataWriter.restoring(kept, toMoovBox: old) == tagged)
+        let uuid = Data([0,0,0,24, 117,117,105,100, 255,204,130,99,248,85,74,147,136,20,88,122,2,82,31,221])
+        let all = SphericalVideoTags(stereo: tags.stereo, projection: tags.projection, legacy: uuid)
+        let restored = try #require(try SphericalVideoMetadataWriter.restoringMissing(all, toMoovBox: old))
+        #expect(try SphericalVideoMetadataWriter.restoringMissing(all, toMoovBox: restored) == nil)
     }
 
     @Test func aFileThatCannotBeTagged() {

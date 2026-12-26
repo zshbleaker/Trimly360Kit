@@ -4,6 +4,17 @@ All notable changes to this package are described here. It follows
 [Semantic Versioning](https://semver.org), with one exception: 2.1.0 is a minor
 version that breaks the API.
 
+## [2.3.0] - 2026-12-27
+
+- Probe results (layout, calibration, camera body): unchanged.
+- Telemetry (samples, clock origin, axes, fusion): unchanged.
+- Default colour and frame timing: unchanged.
+
+Adds keyframe alignment for stills, versioned motion archives and idempotent
+V1/V2 tag restoration. A presenter with no display link now supplies a timer.
+Pass nil for fallbackFramesPerSecond to keep driving refresh manually.
+Requires TrimlyMediaKit 1.2.0 or later within 1.x.
+
 ## [2.2.1] - 2026-12-25
 
 What the same file gives now:

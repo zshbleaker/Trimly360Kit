@@ -91,14 +91,11 @@ nonisolated enum GoProGravityReader {
     /// Search the whole packet for each stream: IORI can follow GRAV.
     static func values(_ b: [UInt8], key target: String, components: Int, range: Range<Int>, depth: Int) -> [[Double]?] {
         guard depth < 8, range.lowerBound >= 0, range.upperBound <= b.count else { return [] }
-        var offset = range.lowerBound
         var scales = [1.0]
-        while offset + 8 <= range.upperBound {
-            let key = MP4Bytes.fourCC(b, offset)
-            let type = b[offset + 4], size = Int(b[offset + 5])
-            let count = Int(b[offset + 6]) << 8 | Int(b[offset + 7])
-            let start = offset + 8, length = size * count
-            guard start + length <= range.upperBound else { return [] }
+        for entry in GPMF.entries(in: b, range: range) {
+            let key = entry.key, type = entry.type
+            let size = entry.structSize, count = entry.repeatCount
+            let start = entry.payload.lowerBound, length = entry.payload.count
             if type == 0 {
                 let nested = values(b, key: target, components: components, range: start..<(start + length), depth: depth + 1)
                 if !nested.isEmpty { return nested }
@@ -118,7 +115,6 @@ nonisolated enum GoProGravityReader {
                     return value.allSatisfy(\.isFinite) ? value : nil
                 }
             }
-            offset = start + (length + 3) / 4 * 4
         }
         return []
     }

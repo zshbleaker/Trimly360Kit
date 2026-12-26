@@ -191,7 +191,7 @@ public nonisolated enum SphericalVideoMetadataReader {
         return nil
     }
 
-    private static func isSphericalV1(_ bytes: [UInt8], _ uuid: MP4Bytes.Box) -> Bool {
+    static func isSphericalV1(_ bytes: [UInt8], _ uuid: MP4Bytes.Box) -> Bool {
         guard uuid.payloadStart + 16 <= uuid.end else { return false }
         return bytes[uuid.payloadStart..<(uuid.payloadStart + 16)].elementsEqual(sphericalV1UUID)
     }

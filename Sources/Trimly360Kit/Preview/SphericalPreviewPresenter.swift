@@ -132,7 +132,9 @@ public final class SphericalPreviewPresenter {
     private static let drawFailureLimit = 2
     /// Bumped when the display moves to another item or stops drawing here.
     private var epoch = 0
-    private var idleTicks = 0
+    private var clockPolicy = SphericalRefreshClockPolicy(framesPerSecond: 60)
+    private var timer: DispatchSourceTimer?
+    private var usesTimer = false
     /// Pictures handed to the layer since the surface attached.
     private(set) var drawnFrames = 0
     private var outputFrames = 0
@@ -140,10 +142,6 @@ public final class SphericalPreviewPresenter {
     /// `missingLensFrames` at the last `preview.progress` line.
     private var reportedMisses = 0
     private var lastDiagnosticTime: CFTimeInterval = 0
-
-    /// Refreshes with nothing to do — a paused player, or an item this layer
-    /// does not draw — before the display link is parked.
-    private static let idleTickLimit = 30
 
     private struct DrawKey: Equatable, Sendable {
         let sequence: Int
@@ -175,11 +173,21 @@ public final class SphericalPreviewPresenter {
     ///   - source: The objects its compositions are made with.
     ///   - makeDisplayLink: Makes the display link of the display the layer is on,
     ///     for the target and the selector it is given. The presenter adds it to the
-    ///     main run loop and invalidates it. If it returns nil, the caller calls
-    ///     ``refresh(at:)`` itself.
+    ///     main run loop and invalidates it. Returning nil enables the fallback timer.
     public func attach(
         player: AVPlayer,
         source: SphericalPreviewSource,
+        makeDisplayLink: (Any, Selector) -> CADisplayLink?
+    ) {
+        attach(player: player, source: source, fallbackFramesPerSecond: 60, makeDisplayLink: makeDisplayLink)
+    }
+
+    /// Select the timer rate when the display link is unavailable.
+    /// Pass nil for `fallbackFramesPerSecond` to drive refresh manually.
+    public func attach(
+        player: AVPlayer,
+        source: SphericalPreviewSource,
+        fallbackFramesPerSecond: Int?,
         makeDisplayLink: (Any, Selector) -> CADisplayLink?
     ) {
         if isAttached, self.player === player, self.source?.frames === source.frames { return }
@@ -188,6 +196,10 @@ public final class SphericalPreviewPresenter {
         self.source = source
         drawnFrames = 0
         link = makeDisplayLink(LinkTarget(self), #selector(LinkTarget.tick(_:)))
+        usesTimer = link == nil && fallbackFramesPerSecond != nil
+        // Keep the display link's original 30-tick limit. Only the timer
+        // needs extra startup time before the first active refresh.
+        clockPolicy = usesTimer ? .init(framesPerSecond: fallbackFramesPerSecond ?? 60) : .displayLink
         link?.add(to: .main, forMode: .common)
         // KVO for this key can fire off the main thread; only the hop crosses.
         itemObservation = player.observe(\.currentItem, options: [.new]) { [weak self] _, _ in
@@ -207,6 +219,8 @@ public final class SphericalPreviewPresenter {
     public func detach() {
         guard isAttached else { return }
         source?.frames.detachDisplay(owner: self)
+        usesTimer = false
+        stopTimer()
         link?.invalidate()
         link = nil
         itemObservation = nil
@@ -223,6 +237,7 @@ public final class SphericalPreviewPresenter {
     public func suspendForBackground() {
         isSuspended = true
         epoch += 1
+        stopTimer()
         link?.isPaused = true
         #if os(iOS) || os(visionOS)
         lastPicture = nil
@@ -296,17 +311,37 @@ public final class SphericalPreviewPresenter {
     /// Something changed: a frame arrived, the view turned, the layer was
     /// resized. The frame on screen is redrawn at once if it needs it — a
     /// drag does not wait for the next refresh — and the link runs again.
-    private func wake() {
+    public func wake() {
         guard !isSuspended else { return }
-        idleTicks = 0
+        clockPolicy.wake()
+        if usesTimer && timer == nil { startTimer() }
         link?.isPaused = false
         if let source { draw(from: source) }
     }
 
     fileprivate func tick(_ link: CADisplayLink) {
         let active = refresh(at: link.targetTimestamp)
-        idleTicks = active ? 0 : idleTicks + 1
-        if idleTicks >= Self.idleTickLimit { link.isPaused = true }
+        if clockPolicy.tick(active: active) == .stop { link.isPaused = true }
+    }
+
+    private func startTimer() {
+        let interval = clockPolicy.interval
+        let timer = DispatchSource.makeTimerSource(queue: .main)
+        timer.schedule(deadline: .now(), repeating: interval, leeway: .milliseconds(1))
+        timer.setEventHandler { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.timer != nil else { return }
+                let active = self.refresh(at: CACurrentMediaTime() + interval)
+                if self.clockPolicy.tick(active: active) == .stop { self.stopTimer() }
+            }
+        }
+        self.timer = timer
+        timer.resume()
+    }
+
+    private func stopTimer() {
+        timer?.cancel()
+        timer = nil
     }
 
     /// One refresh of the display, for a caller without a display link: finds the

@@ -195,3 +195,10 @@ makes an asset and composition for an `AVAssetImageGenerator` or `AVAssetReader`
 and a ``SphericalViewAtlas`` renders several views from one decode. Run the stills
 of 360° files through one ``SphericalDecodeGate``: each takes hundreds of
 megabytes while it is decoded.
+
+For a filmstrip, `AVAssetImageGenerator` can ignore both time tolerances
+when rendering a composition. Use `SphericalKeyframeTimes.resolver(track:maximumOffset:)`
+with a lens track and the largest allowed shift in seconds. Apply the returned
+function to each requested time off the main thread. It targets the middle
+of the key frame’s display interval so rounding cannot select the previous
+frame. Keep exact requests unchanged.
