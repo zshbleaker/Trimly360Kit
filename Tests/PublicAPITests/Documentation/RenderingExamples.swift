@@ -101,6 +101,7 @@ func exportComposition(
     of asset: AVAsset, as spec: SphericalRenderSpec, clip: SphericalViewPath?, range: CMTimeRange
 ) async throws -> (asset: AVAsset, composition: AVVideoComposition, colour: SphericalRenderConfiguration) {
     let playable = try await SphericalComposition.playableAsset(from: asset, layout: spec.layout, audio: .exported)
+    try await SphericalComposition.validateCoverage(of: playable, layout: spec.layout, in: range)
     let made = try await SphericalComposition.videoComposition(
         for: playable, rendering: spec, through: clip, exportTimeRange: range
     ) { timingTrack, budget in

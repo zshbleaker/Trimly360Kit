@@ -4,6 +4,12 @@ All notable changes to this package are described here. It follows
 [Semantic Versioning](https://semver.org), with one exception: 2.1.0 is a minor
 version that breaks the API.
 
+## [2.4.0] - 2026-12-27
+
+Adds SphericalComposition.validateCoverage for export selections. Missing
+tracks, unreadable segments and gaps longer than 100 ms fail the check.
+Playback, probe results, telemetry, colour and frame timing are unchanged.
+
 ## [2.3.0] - 2026-12-27
 
 - Probe results (layout, calibration, camera body): unchanged.

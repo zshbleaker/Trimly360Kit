@@ -92,6 +92,35 @@ public nonisolated enum SphericalComposition {
         return unique
     }
 
+    /// Before exporting, check every required lens against the selected asset time range.
+    /// Decoders can repeat a last frame across a gap, hiding it from the compositor.
+    /// Throws if a track has no overlapping media, a gap exceeds ``maximumSourceFrameGap``,
+    /// or the segment information cannot be read.
+    public static func validateCoverage(of asset: AVAsset, layout: SphericalLayout, in selection: CMTimeRange) async throws {
+        let tracks = try await asset.loadTracks(withMediaType: .video)
+        let ids = SphericalComposition.readTrackIDs(for: layout, videoTrackIDs: tracks.map(\.trackID))
+        guard !ids.isEmpty else { throw SphericalCompositionError.noVideoTrack }
+        let tolerance = SphericalComposition.maximumSourceFrameGap
+        for id in ids {
+            let failure = SphericalCompositorError.missingSourceFrames(id)
+            guard let track = tracks.first(where: { $0.trackID == id }) else { throw failure }
+            // A failed load must propagate. An empty list cannot establish coverage.
+            let segments = try await track.load(.segments)
+            let ranges = segments.filter { !$0.isEmpty }.map { $0.timeMapping.target }
+            var overlaps = false
+            var coveredThrough = selection.start
+            for range in ranges.sorted(by: { $0.start < $1.start }) {
+                guard range.duration > .zero, range.end > coveredThrough else { continue }
+                if range.start >= selection.end { break }
+                if range.start - coveredThrough > tolerance { throw failure }
+                overlaps = true
+                coveredThrough = range.end
+                if coveredThrough >= selection.end { break }
+            }
+            if !overlaps || selection.end - coveredThrough > tolerance { throw failure }
+        }
+    }
+
     /// Which audio tracks a playable asset carries.
     ///
     /// A GoPro records the same sound twice, as stereo and as a four-channel sound

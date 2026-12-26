@@ -269,3 +269,37 @@ struct RenderingFactsAPITests {
 private nonisolated final class Running: Sendable {
     let count = Mutex(0)
 }
+
+struct ExportCoverageTests {
+    @Test func gapsAndMissingTracks() async throws {
+        try await PaintedVideo.sphere.withAsset { asset in
+            func time(_ ms: Int64) -> CMTime { CMTime(value: ms, timescale: 1000) }
+            let source = try #require(try await asset.loadTracks(withMediaType: .video).first)
+            let part = CMTimeRange(start: .zero, duration: time(50))
+            let sphere = SphericalLayout.equirectangular(.full)
+            let lenses = try PaintedVideo.fisheyes.layout()
+            await #expect(throws: SphericalCompositorError.missingSourceFrames(2)) {
+                try await SphericalComposition.validateCoverage(of: asset, layout: lenses, in: part)
+            }
+            let empty = AVMutableComposition()
+            _ = try #require(empty.addMutableTrack(withMediaType: .video, preferredTrackID: 1))
+            await #expect(throws: SphericalCompositorError.missingSourceFrames(1)) {
+                try await SphericalComposition.validateCoverage(of: empty, layout: sphere, in: part)
+            }
+            for gap: Int64 in [100, 101] {
+                let movie = AVMutableComposition()
+                let track = try #require(movie.addMutableTrack(withMediaType: .video, preferredTrackID: 1))
+                try track.insertTimeRange(part, of: source, at: .zero)
+                try track.insertTimeRange(part, of: source, at: time(50 + gap))
+                let range = CMTimeRange(start: .zero, duration: time(100 + gap))
+                if gap == 100 {
+                    try await SphericalComposition.validateCoverage(of: movie, layout: sphere, in: range)
+                } else {
+                    await #expect(throws: SphericalCompositorError.missingSourceFrames(1)) {
+                        try await SphericalComposition.validateCoverage(of: movie, layout: sphere, in: range)
+                    }
+                }
+            }
+        }
+    }
+}
