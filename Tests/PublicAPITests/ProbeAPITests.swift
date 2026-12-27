@@ -86,7 +86,7 @@ struct ProbeAPITests {
         }
     }
 
-    @Test func aDeclarationNeedsNoBytes() {
+    @Test func aDeclarationNeedsNoBytes() throws {
         let declared = SphericalProbeRequest(pathExtension: "MOV", videoTracks: picture, declaredProjection: .halfEquirectangular)
         #expect(declared.pathExtension == "mov")
         #expect(declared.declaredProjection == .halfEquirectangular)
@@ -94,6 +94,10 @@ struct ProbeAPITests {
         let packed = SphericalProbeRequest(videoTracks: picture, declaredProjection: .equirectangular, declaredViewPacking: .sideBySide)
         #expect(packed.declaredViewPacking == .sideBySide)
         #expect(packed.declaredLayout == nil)
+        #expect(try declared.inspectWithoutReading() != nil)
+        #expect(try packed.inspectWithoutReading() != nil)
+        #expect(try SphericalProbeRequest(videoTracks: picture).inspectWithoutReading() == nil)
+        #expect(try SphericalProbeRequest(pathExtension: "360", videoTracks: picture).inspectWithoutReading() == nil)
     }
 
     @Test func lensesOfANominalCamera() throws {

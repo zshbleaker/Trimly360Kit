@@ -137,7 +137,7 @@ public nonisolated struct SphericalProbeRequest: Codable, Hashable, Sendable {
     /// The part of ``inspect(reading:cameras:)`` that comes before the first
     /// read: the verdict when the request alone decides it, nil when the bytes
     /// do. For a caller who would have to open the file first.
-    func inspectWithoutReading() throws -> SphericalInspection? {
+    public func inspectWithoutReading() throws -> SphericalInspection? {
         guard !videoTracks.isEmpty else { return SphericalInspection(request: self, outcome: .notProbed(.noVideoTrack)) }
         guard hasValidTracks else { throw MediaInputError.invalidTracks }
         guard CameraFileExtensions.rawFormat(pathExtension: pathExtension) == nil else { return nil }

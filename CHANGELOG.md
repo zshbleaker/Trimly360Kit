@@ -4,6 +4,10 @@ All notable changes to this package are described here. It follows
 [Semantic Versioning](https://semver.org), with one exception: 2.1.0 is a minor
 version that breaks the API.
 
+## [2.4.1] - 2026-12-27
+
+Expose SphericalProbeRequest.inspectWithoutReading(). Layout and cache formats are unchanged.
+
 ## [2.4.0] - 2026-12-27
 
 Adds SphericalComposition.validateCoverage for export selections. Missing
