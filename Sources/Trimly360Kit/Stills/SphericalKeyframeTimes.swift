@@ -87,8 +87,10 @@ public nonisolated enum SphericalKeyframeTimes {
         return { time in
             guard time.isNumeric else { return time }
             let seconds = time.seconds
-            let keyframes = box.withTrack { keyframes(of: $0, around: [seconds]) }
-            let resolved = snapped([seconds], keyframes: keyframes, within: bound)[0]
+            // `Self.` keeps the static method out of the way of a `keyframes`
+            // local; without it some Swift 6.3 toolchains cannot infer `withTrack`'s `T`.
+            let nearby = box.withTrack { Self.keyframes(of: $0, around: [seconds]) }
+            let resolved = snapped([seconds], keyframes: nearby, within: bound)[0]
             return resolved == seconds ? time : CMTime(seconds: resolved, preferredTimescale: 600)
         }
     }
