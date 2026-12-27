@@ -4,6 +4,19 @@ All notable changes to this package are described here. It follows
 [Semantic Versioning](https://semver.org), with one exception: 2.1.0 is a minor
 version that breaks the API.
 
+## [2.4.2] - 2026-12-27
+
+- Probe results (layout, calibration, camera body): unchanged.
+- Telemetry (samples, clock origin, axes, fusion): unchanged.
+- Default colour and frame timing: unchanged.
+
+Use SphericalKeyframeTimes.prepareResolver for composition stills. It maps
+a lens track’s sync samples through a single unit-rate edit before applying
+the tolerance. Requests in gaps and unsupported edits stay exact. The
+synchronous resolver continues to use media time. The still key moves to
+still-front-v3 so hosts regenerate cached pictures once. Requires
+TrimlyMediaKit 1.4.0 or later within 1.x.
+
 ## [2.4.1] - 2026-12-27
 
 Expose SphericalProbeRequest.inspectWithoutReading(). Layout and cache formats are unchanged.

@@ -22,6 +22,7 @@
 
 import AVFoundation
 import Foundation
+import TrimlyMediaKit
 
 public nonisolated enum SphericalKeyframeTimes {
     /// Each of `times` at the nearest of `keyframes` (ascending) no further
@@ -45,6 +46,7 @@ public nonisolated enum SphericalKeyframeTimes {
         }
     }
 
+    /// Media times only. Use `prepareResolver` for asset-time requests.
     /// The key frames of `track` either side of each of `times`, ascending,
     /// read from the sample table. Each is the **middle** of the key frame's
     /// display interval, not its start: readers ask at 1/600 s, and 2.002 s
@@ -65,7 +67,9 @@ public nonisolated enum SphericalKeyframeTimes {
 
     /// The middle of the key frame at or before (`step` −1) or after (`step` 1)
     /// the frame `time` falls on; `nil` when there is none that way.
-    private static func keyFrame(of track: AVAssetTrack, at time: CMTime, step: Int64) -> Double? {
+    private static func keyFrame(
+        of track: AVAssetTrack, at time: CMTime, step: Int64, mapping: TrackTimeMapping? = nil
+    ) -> Double? {
         guard let cursor = track.makeSampleCursor(presentationTimeStamp: time) else { return nil }
         if step > 0 || !cursor.currentSampleSyncInfo.sampleIsFullSync.boolValue {
             repeat {
@@ -75,23 +79,53 @@ public nonisolated enum SphericalKeyframeTimes {
         let start = cursor.presentationTimeStamp
         let duration = cursor.currentSampleDuration
         guard start.isNumeric else { return nil }
-        return start.seconds + (duration.isNumeric ? duration.seconds / 2 : 0)
+        if let mapping, !mapping.mediaRange.containsTime(start) { return nil }
+        let assetStart = mapping?.assetTime(forMediaTime: start) ?? start
+        let middle = assetStart.seconds + (duration.isNumeric ? duration.seconds / 2 : 0)
+        if let mapping, middle >= mapping.assetRange.end.seconds { return nil }
+        return middle.isFinite ? middle : nil
     }
 
-    /// A resolver with a maximum offset in seconds:
-    /// each time into the nearest key frame of `track` within it. `nil` for
-    /// an exact request, which stays exact.
+    /// Prepares an asset-time resolver for a lens track. Unsupported edits and
+    /// exact requests need no resolver. Never snap requests into or out of gaps.
+    public static func prepareResolver(
+        track: AVAssetTrack, maximumOffset bound: Double
+    ) async -> (@Sendable (CMTime) -> CMTime)? {
+        guard bound > 0, let segments = try? await track.load(.segments),
+              let mapping = TrackTimeMapping(segments: segments) else { return nil }
+        return resolver(track: track, maximumOffset: bound, mapping: mapping)
+    }
+
+    /// A media-time resolver for callers working directly with the sample table.
+    /// For a composition use `prepareResolver(track:maximumOffset:)`.
+    /// Returns nil for an exact request.
     public static func resolver(track: AVAssetTrack, maximumOffset bound: Double) -> (@Sendable (CMTime) -> CMTime)? {
+        resolver(track: track, maximumOffset: bound, mapping: nil)
+    }
+
+    private static func resolver(
+        track: AVAssetTrack, maximumOffset bound: Double, mapping: TrackTimeMapping?
+    ) -> (@Sendable (CMTime) -> CMTime)? {
         guard bound > 0 else { return nil }
         let box = TrackBox(track)
         return { time in
             guard time.isNumeric else { return time }
             let seconds = time.seconds
-            // `Self.` keeps the static method out of the way of a `keyframes`
-            // local; without it some Swift 6.3 toolchains cannot infer `withTrack`'s `T`.
-            let nearby = box.withTrack { Self.keyframes(of: $0, around: [seconds]) }
+            if let mapping, !mapping.assetRange.containsTime(time) { return time }
+            let at = mapping?.mediaTime(forAssetTime: time) ?? CMTime(seconds: seconds, preferredTimescale: 600)
+            guard at.isNumeric else { return time }
+            let nearby: [Double] = box.withTrack { track in
+                [-1, 1].compactMap { step in
+                    Self.keyFrame(of: track, at: at, step: step, mapping: mapping)
+                }.sorted()
+            }
             let resolved = snapped([seconds], keyframes: nearby, within: bound)[0]
-            return resolved == seconds ? time : CMTime(seconds: resolved, preferredTimescale: 600)
+            guard resolved != seconds else { return time }
+            let result = CMTime(seconds: resolved, preferredTimescale: 600)
+            if let mapping {
+                guard mapping.assetRange.containsTime(result), abs(result.seconds - seconds) <= bound else { return time }
+            }
+            return result
         }
     }
 

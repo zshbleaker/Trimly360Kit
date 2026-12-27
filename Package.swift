@@ -20,7 +20,7 @@ let package = Package(
         .library(name: "Trimly360Kit", type: .dynamic, targets: ["Trimly360Kit"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/zshbleaker/TrimlyMediaKit", from: "1.2.0"),
+        .package(url: "https://github.com/zshbleaker/TrimlyMediaKit", from: "1.4.0"),
     ],
     targets: [
         .target(

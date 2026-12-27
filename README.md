@@ -49,8 +49,8 @@ With SwiftPM, in `Package.swift`:
 ```swift
 platforms: [.macOS(.v26), .iOS(.v26)],  // and .tvOS(.v26), .visionOS(.v26)
 dependencies: [
-    .package(url: "https://github.com/zshbleaker/Trimly360Kit", from: "2.3.0"),
-    .package(url: "https://github.com/zshbleaker/TrimlyMediaKit", from: "1.2.0"),
+    .package(url: "https://github.com/zshbleaker/Trimly360Kit", from: "2.4.2"),
+    .package(url: "https://github.com/zshbleaker/TrimlyMediaKit", from: "1.4.0"),
 ],
 targets: [
     .target(name: "MyTarget", dependencies: [
@@ -89,11 +89,11 @@ is made on the main actor, so run these lines there. `sourceColor` keeps the col
 the source; a configuration of your own can grade the picture:
 
 For a filmstrip, `AVAssetImageGenerator` can ignore both time tolerances
-when rendering a composition. Use `SphericalKeyframeTimes.resolver(track:maximumOffset:)`
+when rendering a composition. Use `await SphericalKeyframeTimes.prepareResolver(track:maximumOffset:)`
 with a lens track and the largest allowed shift in seconds. Apply the returned
 function to each requested time off the main thread. It targets the middle
 of the key frame’s display interval so rounding cannot select the previous
-frame. Keep exact requests unchanged.
+frame. Keep exact requests unchanged. The synchronous resolver works in media time.
 
 ```swift
 let playable = try await SphericalComposition.playableAsset(from: asset, layout: layout)

@@ -42,6 +42,8 @@ nonisolated enum SphericalPatternMovie {
             AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2,
         ],
         keyFrameInterval: Int? = nil,
+        delayFrames: Int64 = 0,
+        allowReordering: Bool? = nil,
         to url: URL
     ) async throws {
         let counts = frameCounts ?? Array(repeating: 3, count: textures.count)
@@ -56,6 +58,7 @@ nonisolated enum SphericalPatternMovie {
             // Objective-C exception, which Swift cannot catch.
             var compression: [String: Any] = [AVVideoAverageBitRateKey: max(2_000_000, texture.width * texture.height * 90)]
             compression[AVVideoMaxKeyFrameIntervalKey] = keyFrameInterval
+            compression[AVVideoAllowFrameReorderingKey] = allowReordering
             let settings: [String: Any] = [
                 AVVideoCodecKey: AVVideoCodecType.h264,
                 AVVideoWidthKey: texture.width, AVVideoHeightKey: texture.height,
@@ -86,7 +89,7 @@ nonisolated enum SphericalPatternMovie {
                 }
                 let texture = frame > 0 ? (laterTextures?[index] ?? textures[index]) : textures[index]
                 let pixels = try pixelBuffer(texture, pool: adaptors[index].pixelBufferPool)
-                guard adaptors[index].append(pixels, withPresentationTime: CMTime(value: Int64(frame), timescale: 30)) else {
+                guard adaptors[index].append(pixels, withPresentationTime: CMTime(value: Int64(frame) + delayFrames, timescale: 30)) else {
                     throw writer.error ?? CocoaError(.fileWriteUnknown)
                 }
             }

@@ -49,10 +49,9 @@ public nonisolated struct SphericalFrameSpec: Codable, Hashable, Sendable {
     public var cacheKey: String { SphericalStillKeyMemo.shared.key(for: layout) }
 
     /// The version part of the key. Callers find stored stills by the key's
-    /// spelling, so changing it renders every 360° still again, once. `v2`: a
-    /// `v1` still may be the black frame a too-small Core Image memory limit
-    /// leaves.
-    static let stillKeyVersion = "still-front-v2"
+    /// spelling, so changing it renders every 360° still again, once. `v3` replaces
+    /// frames snapped in media time on tracks with an edit offset.
+    static let stillKeyVersion = "still-front-v3"
 
     /// The key itself: the layout's sorted-keys JSON, hashed.
     static func encodedCacheKey(for layout: SphericalLayout) -> String {

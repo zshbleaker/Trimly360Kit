@@ -140,7 +140,7 @@ struct SphericalRenderSpecTests {
             positiveInfinity: "Infinity", negativeInfinity: "-Infinity", nan: "NaN"
         )
         let digest = SHA256.hash(data: try encoder.encode(layout))
-        return "still-front-v2:" + digest.map { String(format: "%02x", $0) }.joined()
+        return "still-front-v3:" + digest.map { String(format: "%02x", $0) }.joined()
     }
 
     @Test("equal layouts give equal still keys, different layouts different ones, spelt as documented")

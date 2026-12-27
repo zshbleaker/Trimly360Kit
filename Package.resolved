@@ -1,13 +1,13 @@
 {
-  "originHash" : "c71efec9f7c460f9be28d05fe7b4e0349992277bc3ab2c1971516ade83a2f32b",
+  "originHash" : "b8c0c5fbac3965ec63ee06fd568ee3ed0a533f97dcecfaf729c3c91cd780fad7",
   "pins" : [
     {
       "identity" : "trimlymediakit",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/zshbleaker/TrimlyMediaKit",
       "state" : {
-        "revision" : "c4601d89e744c6bab9ef1f2644a71f6dbdce6b02",
-        "version" : "1.2.0"
+        "revision" : "5268d43700dda76432c5958c1513c62d0c76a972",
+        "version" : "1.4.0"
       }
     }
   ],

@@ -1,3 +1,4 @@
+import AVFoundation
 import Testing
 import Trimly360Kit
 
@@ -27,5 +28,35 @@ struct SphericalKeyframeTimesTests {
 
     @Test func noKeyframesLeavesEveryTime() {
         #expect(SphericalKeyframeTimes.snapped([1, 2], keyframes: [], within: .infinity) == [1, 2])
+    }
+
+    @Test(arguments: [false, true]) func preparedResolverUsesThePresentedWindow(reorder: Bool) async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("delay-\(UUID()).mov")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let texture = RGBATexture(rgba: Array(repeating: 120, count: 64 * 64 * 4), width: 64, height: 64)
+        try await SphericalPatternMovie.write(
+            [texture], frameCounts: [20], keyFrameInterval: 12, delayFrames: 15, allowReordering: reorder, to: url
+        )
+        let asset = SphericalPatternMovie.asset(at: url)
+        let track = try #require(try await asset.loadTracks(withMediaType: .video).first)
+        let cursor = try #require(track.makeSampleCursorAtFirstSampleInDecodeOrder())
+        var sync: [CMTime] = []
+        repeat {
+            if cursor.currentSampleSyncInfo.sampleIsFullSync.boolValue { sync.append(cursor.presentationTimeStamp) }
+        } while cursor.stepInDecodeOrder(byCount: 1) == 1
+        try #require(sync.count >= 2)
+        // The encoder may place the second sync one frame earlier with B frames.
+        let interval = sync[1] - sync[0]
+        if !reorder { #expect(interval == CMTime(value: 12, timescale: 30)) }
+        let resolve = try #require(await SphericalKeyframeTimes.prepareResolver(track: track, maximumOffset: .infinity))
+        #expect(resolve(CMTime(value: 33, timescale: 60)) == CMTime(value: 31, timescale: 60))
+        #expect(resolve(CMTime(value: 57, timescale: 60)) == CMTime(value: 31, timescale: 60) + interval)
+        #expect(resolve(.zero) == .zero)
+        let end = try await track.load(.timeRange).end
+        #expect(resolve(end) == end)
+        let close = try #require(await SphericalKeyframeTimes.prepareResolver(track: track, maximumOffset: 0.01))
+        let request = CMTime(value: 33, timescale: 60)
+        #expect(close(request) == request)
+        #expect(await SphericalKeyframeTimes.prepareResolver(track: track, maximumOffset: 0) == nil)
     }
 }

@@ -115,8 +115,8 @@ struct StoredEncodingTests {
     @Test("the key of a stored still is this one")
     func stillKeys() {
         #expect(SphericalFrameSpec(layout: .equirectangular(.full)).cacheKey
-            == "still-front-v2:563a74a093a2a932faeecb6ccb427f92c7d31ca91069c2e9525c887fc98c94d1")
+            == "still-front-v3:563a74a093a2a932faeecb6ccb427f92c7d31ca91069c2e9525c887fc98c94d1")
         #expect(SphericalFrameSpec(layout: Self.levelledGoPro).cacheKey
-            == "still-front-v2:8530594f359052e1ff33e6112b36397ee3f4e511a84d242acbf34000b7b5d3eb")
+            == "still-front-v3:8530594f359052e1ff33e6112b36397ee3f4e511a84d242acbf34000b7b5d3eb")
     }
 }
